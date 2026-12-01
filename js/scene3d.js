@@ -1,9 +1,7 @@
 /* ==========================================================================
    js/scene3d.js
    トロッコアドベンチャー：単位マスター
-   Three.js リアル3D空間エンジン
-   - 5エリア変化・画質3段階切替・火花パーティクル・迂回レール・落下演出
-   - 3Dカスタムガレージ対応（車体カラー・火花色・ヘッドライトのリアルタイム反映）
+   Three.js リアル3D空間エンジン（3D非表示画面での完全一時停止対応）
    ========================================================================== */
 
 (function (global) {
@@ -45,6 +43,8 @@
   let scene = null;
   let camera = null;
   let initialized = false;
+  let isPaused = true;
+  let animFrameId = null;
   let lastTimestamp = 0;
   let elapsedTotal = 0;
 
@@ -57,7 +57,6 @@
   let currentRoll = 0;
   let fallTimer = 0;
 
-  /* カスタマイズ状態 */
   let customBodyId = "red";
   let customSparkId = "yellow";
   let customLightId = "warm";
@@ -156,8 +155,6 @@
 
     global.addEventListener("resize", handleResize);
     initialized = true;
-    lastTimestamp = performance.now();
-    global.requestAnimationFrame(animate);
   }
 
   function setupLights() {
@@ -275,16 +272,8 @@
     cartGroup.position.set(0, 0.45, 3.9);
     scene.add(cartGroup);
 
-    cartBodyMat = new THREE.MeshStandardMaterial({
-      color: 0xd84315,
-      roughness: 0.35,
-      metalness: 0.62
-    });
-    const trimMat = new THREE.MeshStandardMaterial({
-      color: 0xffca28,
-      roughness: 0.28,
-      metalness: 0.78
-    });
+    cartBodyMat = new THREE.MeshStandardMaterial({ color: 0xd84315, roughness: 0.35, metalness: 0.62 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xffca28, roughness: 0.28, metalness: 0.78 });
 
     const frontWall = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.58, 0.14), cartBodyMat);
     frontWall.position.set(0, 0.26, -0.78);
@@ -328,6 +317,20 @@
 
     sparkSystem = new THREE.Points(geo, sparkMat);
     scene.add(sparkSystem);
+  }
+
+  function setPaused(paused) {
+    isPaused = Boolean(paused);
+    if (isPaused) {
+      if (animFrameId !== null) {
+        global.cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+    } else if (initialized && animFrameId === null) {
+      handleResize();
+      lastTimestamp = performance.now();
+      animFrameId = global.requestAnimationFrame(animate);
+    }
   }
 
   function triggerSparkBurst(side) {
@@ -442,14 +445,17 @@
   }
 
   function animate(now) {
-    global.requestAnimationFrame(animate);
+    if (isPaused) {
+      animFrameId = null;
+      return;
+    }
+    animFrameId = global.requestAnimationFrame(animate);
     if (!renderer || !scene || !camera) return;
 
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTimestamp) / 1000));
     lastTimestamp = now;
     elapsedTotal += dt;
 
-    /* レインボー車体・レインボー火花の動的カラーサイクル */
     if (customBodyId === "rainbow" && cartBodyMat) {
       cartBodyMat.color.setHSL((elapsedTotal * 0.25) % 1, 0.85, 0.52);
     }
@@ -458,7 +464,7 @@
     }
 
     let forwardSpeed = 14.0;
-    if (runningState === "idle") forwardSpeed = 6.5;
+    if (runningState === "idle") forwardSpeed = 5.5;
     else if (runningState === "detour") forwardSpeed = 18.5;
     else if (runningState === "falling") forwardSpeed = 5.0;
 
@@ -545,6 +551,7 @@
 
   global.TroccoScene3D = {
     init: init,
+    setPaused: setPaused,
     setQuality: setQuality,
     setArea: setArea,
     setSelectedSide: setSelectedSide,
