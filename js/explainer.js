@@ -1,11 +1,11 @@
 /* ==========================================================================
    js/explainer.js
    トロッコアドベンチャー：単位マスター
-   4ステップ丁寧解説エンジン
-   - つまずき原因の自動診断
-   - 単元別SVG図解（階段・正方形入れ子・立方体1L・時計・速さ3.6・縮尺）
-   - 位取りマス目による小数点ワープ図解
-   - リザルト画面＆印刷用テスト用紙一覧レンダリング
+   「単位の計算表」ベースの解説エンジン
+   - 10倍ドット目盛り＋赤(×10)/青(÷10)ホップ矢印SVG
+   - 分野別カラー＆黄色い「1」の換算マトリクス表（ポスター再現）
+   - 小数点ワープ図解（隠れた小数点・追加0・消える0を明示）
+   - 縦1列のゆったり解説カード＆下部分離の用語チップ
    ========================================================================== */
 
 (function (global) {
@@ -20,13 +20,410 @@
       .replace(/"/g, "&quot;");
   }
 
-  function rich(text) {
-    if (global.GlossaryHelper) return global.GlossaryHelper.renderRichText(text);
+  function rubyOnly(text) {
+    if (global.GlossaryHelper) return global.GlossaryHelper.renderRuby(text);
     return esc(text);
   }
 
   /* ----------------------------------------------------------------------
-     ステップ1：つまずき原因の自動診断
+     ポスター準拠：分野別10倍ドット目盛り＆換算マトリクス定義
+     ---------------------------------------------------------------------- */
+  const POSTER_DOMAINS = {
+    length: {
+      id: "length",
+      name: "長さ",
+      color: "#0284c7",
+      lightBg: "#f0f9ff",
+      dots: [
+        { label: "km", match: ["km"] },
+        { label: "" },
+        { label: "" },
+        { label: "m", match: ["m"] },
+        { label: "" },
+        { label: "cm", match: ["cm"] },
+        { label: "mm", match: ["mm"] }
+      ],
+      headers: ["km", "m", "cm", "mm"],
+      rows: [
+        { unit: "km", ruby: "キロメートル", vals: ["1", "0.001", "0.00001", "0.000001"] },
+        { unit: "m", ruby: "メートル", vals: ["1000", "1", "0.01", "0.001"] },
+        { unit: "cm", ruby: "センチメートル", vals: ["100000", "100", "1", "0.1"] },
+        { unit: "mm", ruby: "ミリメートル", vals: ["1000000", "1000", "10", "1"] }
+      ],
+      memo: "1km ＝ 1000m（右へ3つ移動）、1m ＝ 100cm（右へ2つ移動）、1cm ＝ 10mm（右へ1つ移動）。"
+    },
+    weight: {
+      id: "weight",
+      name: "重さ",
+      color: "#0d9488",
+      lightBg: "#f0fdfa",
+      dots: [
+        { label: "t", match: ["t"] },
+        { label: "" },
+        { label: "" },
+        { label: "kg", match: ["kg"] },
+        { label: "" },
+        { label: "" },
+        { label: "g", match: ["g"] },
+        { label: "" },
+        { label: "" },
+        { label: "mg", match: ["mg"] }
+      ],
+      headers: ["t", "kg", "g", "mg"],
+      rows: [
+        { unit: "t", ruby: "トン", vals: ["1", "0.001", "0.000001", "0.000000001"] },
+        { unit: "kg", ruby: "キログラム", vals: ["1000", "1", "0.001", "0.000001"] },
+        { unit: "g", ruby: "グラム", vals: ["1000000", "1000", "1", "0.001"] },
+        { unit: "mg", ruby: "ミリグラム", vals: ["1000000000", "1000000", "1000", "1"] }
+      ],
+      memo: "重さはすべて3マス（×1000）ずつ！ 1t ＝ 1000kg、1kg ＝ 1000g、1g ＝ 1000mg です。"
+    },
+    volume_cubic: {
+      id: "volume_cubic",
+      name: "容積・体積",
+      color: "#db2777",
+      lightBg: "#fdf2f8",
+      dots: [
+        { label: "kL", sub: "m³", match: ["kL", "m³", "m3"] },
+        { label: "" },
+        { label: "" },
+        { label: "L", match: ["L"] },
+        { label: "dL", match: ["dL"] },
+        { label: "" },
+        { label: "mL", sub: "cm³", match: ["mL", "cm³", "cm3"] }
+      ],
+      headers: ["kL / m³", "L", "dL", "mL / cm³"],
+      rows: [
+        { unit: "kL ＝ m³", ruby: "キロリットル・立方m", vals: ["1", "0.001", "0.0001", "0.000001"] },
+        { unit: "L", ruby: "リットル", vals: ["1000", "1", "0.1", "0.001"] },
+        { unit: "dL", ruby: "デシリットル", vals: ["10000", "10", "1", "0.01"] },
+        { unit: "mL ＝ cm³", ruby: "ミリリットル・立方cm", vals: ["1000000", "1000", "100", "1"] }
+      ],
+      memo: "超重要：1mL ＝ 1cm³（1辺1cmの立方体）、1L ＝ 1000cm³（1辺10cmの立方体）、1kL ＝ 1m³ ＝ 1000L（1辺1mの立方体）です。"
+    },
+    area: {
+      id: "area",
+      name: "面積",
+      color: "#ea580c",
+      lightBg: "#fff7ed",
+      dots: [
+        { label: "km²", match: ["km²", "km2"] },
+        { label: "" },
+        { label: "ha", match: ["ha"] },
+        { label: "" },
+        { label: "a", match: ["a"] },
+        { label: "" },
+        { label: "m²", match: ["m²", "m2"] },
+        { label: "" },
+        { label: "" },
+        { label: "" },
+        { label: "cm²", match: ["cm²", "cm2"] }
+      ],
+      headers: ["km²", "ha", "a", "m²", "cm²"],
+      rows: [
+        { unit: "km²", ruby: "平方キロメートル", vals: ["1", "0.01", "0.0001", "0.000001", "0.0000000001"] },
+        { unit: "ha", ruby: "ヘクタール", vals: ["100", "1", "0.01", "0.0001", "0.00000001"] },
+        { unit: "a", ruby: "アール", vals: ["10000", "100", "1", "0.01", "0.000001"] },
+        { unit: "m²", ruby: "平方メートル", vals: ["1000000", "10000", "100", "1", "0.0001"] },
+        { unit: "cm²", ruby: "平方センチメートル", vals: ["10000000000", "100000000", "1000000", "10000", "1"] }
+      ],
+      memo: "1辺が10倍になると面積は10×10＝100倍（2マス）！ 1a＝10m×10m、1ha＝100m×100m、1m²＝100cm×100cm（0が4つ）です。"
+    },
+    time: {
+      id: "time",
+      name: "時間",
+      color: "#d97706",
+      lightBg: "#fffbeb",
+      isSpecial: true,
+      memo: "時間は10進法ではなく「60進法」！ 1分＝60秒、1時間＝60分、1日＝24時間。小数の時間は ×60 で分、分は ÷60 で時間になります。"
+    },
+    speed_scale: {
+      id: "speed_scale",
+      name: "速さ・縮尺",
+      color: "#7c3aed",
+      lightBg: "#f5f3ff",
+      isSpecial: true,
+      memo: "時速(km/時) ÷ 3.6 ＝ 秒速(m/秒)、秒速 × 3.6 ＝ 時速。縮尺の地図は「1km ＝ 100000cm（0が5つ）」を基準にします。"
+    }
+  };
+
+  function resolvePosterKey(domain, diagramType) {
+    if (diagramType === "stairs_length" || domain === "length") return "length";
+    if (diagramType === "stairs_weight" || domain === "weight") return "weight";
+    if (diagramType === "stairs_volume" || diagramType === "cube_liter" || domain === "volume") return "volume_cubic";
+    if (diagramType === "area_squares" || domain === "area") return "area";
+    if (diagramType === "clock" || domain === "time") return "time";
+    if (diagramType === "speed_36" || diagramType === "scale_map") return "speed_scale";
+    return "volume_cubic";
+  }
+
+  function findDotIndex(dots, unitStr) {
+    if (!unitStr || !dots) return -1;
+    const norm = global.UnitData ? global.UnitData.normalizeUnit(unitStr) : String(unitStr).trim();
+    for (let i = 0; i < dots.length; i++) {
+      if (dots[i].match && dots[i].match.indexOf(norm) !== -1) return i;
+    }
+    return -1;
+  }
+
+  /* ----------------------------------------------------------------------
+     10倍ドット目盛り＋ホップ矢印SVG（ポスターの核となる図解）
+     ---------------------------------------------------------------------- */
+  function buildDotTrackSvg(posterKey, fromUnit, toUnit) {
+    const cfg = POSTER_DOMAINS[posterKey];
+    if (!cfg || !cfg.dots) return "";
+
+    const dots = cfg.dots;
+    const n = dots.length;
+    const w = 640;
+    const h = 152;
+    const padX = 48;
+    const stepX = n > 1 ? (w - padX * 2) / (n - 1) : 0;
+    const cy = 78;
+
+    const fromIdx = findDotIndex(dots, fromUnit);
+    const toIdx = findDotIndex(dots, toUnit);
+    const hasJump = fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx;
+    const isRight = hasJump && toIdx > fromIdx;
+    const jumpCount = hasJump ? Math.abs(toIdx - fromIdx) : 0;
+
+    let svg =
+      '<div class="dot-jump-svg-wrap">' +
+      '<svg class="dot-jump-svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '">';
+
+    /* 外枠 */
+    svg += '<rect x="2" y="2" width="' + (w - 4) + '" height="' + (h - 4) + '" rx="12" fill="' + cfg.lightBg + '" stroke="' + cfg.color + '" stroke-width="2" />';
+
+    /* タイトル＆移動結果サマリー */
+    const headerText = hasJump
+      ? cfg.name + "の10倍ドット目盛り：" + (isRight ? "右へ " + jumpCount + " つ移動（×" + Math.pow(10, jumpCount).toLocaleString() + "）" : "左へ " + jumpCount + " つ移動（÷" + Math.pow(10, jumpCount).toLocaleString() + "）")
+      : cfg.name + "の10倍ドット目盛り（右へ1つで×10 ／ 左へ1つで÷10）";
+
+    svg += '<text x="16" y="24" font-size="14" font-weight="bold" fill="#0f172a">' + esc(headerText) + "</text>";
+
+    /* ベース横線 */
+    svg += '<line x1="' + padX + '" y1="' + cy + '" x2="' + (w - padX) + '" y2="' + cy + '" stroke="#cbd5e1" stroke-width="4" />';
+
+    /* ホップアーチ矢印（右＝赤の上アーチ、左＝青の下アーチ） */
+    if (hasJump) {
+      const arcColor = isRight ? "#dc2626" : "#2563eb";
+      const start = isRight ? fromIdx : toIdx;
+      const end = isRight ? toIdx : fromIdx;
+
+      for (let i = start; i < end; i++) {
+        const x1 = padX + i * stepX;
+        const x2 = padX + (i + 1) * stepX;
+        const mx = (x1 + x2) / 2;
+        if (isRight) {
+          svg += '<path d="M ' + (x1 + 6) + " " + (cy - 20) + " Q " + mx + " " + (cy - 48) + " " + (x2 - 6) + " " + (cy - 20) + '" fill="none" stroke="' + arcColor + '" stroke-width="3" />';
+          svg += '<polygon points="' + (x2 - 6) + "," + (cy - 20) + " " + (x2 - 14) + "," + (cy - 27) + " " + (x2 - 12) + "," + (cy - 17) + '" fill="' + arcColor + '" />';
+          svg += '<text x="' + mx + '" y="' + (cy - 37) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="' + arcColor + '">×10</text>';
+        } else {
+          svg += '<path d="M ' + (x2 - 6) + " " + (cy + 20) + " Q " + mx + " " + (cy + 48) + " " + (x1 + 6) + " " + (cy + 20) + '" fill="none" stroke="' + arcColor + '" stroke-width="3" />';
+          svg += '<polygon points="' + (x1 + 6) + "," + (cy + 20) + " " + (x1 + 14) + "," + (cy + 27) + " " + (x1 + 12) + "," + (cy + 17) + '" fill="' + arcColor + '" />';
+          svg += '<text x="' + mx + '" y="' + (cy + 46) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="' + arcColor + '">÷10</text>';
+        }
+      }
+    }
+
+    /* 各ドット（単位のある丸 vs 空き丸○） */
+    for (let d = 0; d < n; d++) {
+      const cx = padX + d * stepX;
+      const item = dots[d];
+      const hasUnit = Boolean(item.label);
+      const isFrom = d === fromIdx;
+      const isTo = d === toIdx;
+
+      if (hasUnit) {
+        const r = isFrom || isTo ? 21 : 18;
+        const fill = isTo ? "#fde047" : isFrom ? cfg.color : "#ffffff";
+        const stroke = isTo ? "#b45309" : cfg.color;
+        const txtFill = isFrom ? "#ffffff" : "#0f172a";
+
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (isFrom || isTo ? 3.5 : 2.5) + '" />';
+        if (item.sub) {
+          svg += '<text x="' + cx + '" y="' + (cy - 2) + '" text-anchor="middle" font-size="12" font-weight="bold" fill="' + txtFill + '">' + esc(item.label) + "</text>";
+          svg += '<text x="' + cx + '" y="' + (cy + 11) + '" text-anchor="middle" font-size="10" font-weight="bold" fill="' + txtFill + '">' + esc(item.sub) + "</text>";
+        } else {
+          svg += '<text x="' + cx + '" y="' + (cy + 5) + '" text-anchor="middle" font-size="13" font-weight="bold" fill="' + txtFill + '">' + esc(item.label) + "</text>";
+        }
+
+        if (isFrom) {
+          svg += '<text x="' + cx + '" y="' + (cy + (isRight ? 34 : -26)) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="' + cfg.color + '">スタート</text>';
+        } else if (isTo) {
+          svg += '<text x="' + cx + '" y="' + (cy + (isRight ? 34 : -26)) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="#b45309">ゴール</text>';
+        }
+      } else {
+        /* 単位のない空き丸 ○（10倍の桁を視覚化） */
+        const inRange = hasJump && d > Math.min(fromIdx, toIdx) && d < Math.max(fromIdx, toIdx);
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="' + (inRange ? "#fef3c7" : "#e2e8f0") + '" stroke="' + (inRange ? "#f59e0b" : "#94a3b8") + '" stroke-width="2" />';
+      }
+    }
+
+    svg += '<text x="16" y="142" font-size="12" font-weight="bold" fill="#475569">空き丸（○）も1マスとして数えるのがコツ！ 右へ1マス＝×10 ／ 左へ1マス＝÷10</text>';
+    svg += "</svg></div>";
+    return svg;
+  }
+
+  /* 時間（時計＋60進法表）SVG */
+  function buildClockDiagramSvg(explain) {
+    const mins =
+      explain && explain.toUnit === "分" && Number(explain.targetVal) > 0 && Number(explain.targetVal) < 60
+        ? Number(explain.targetVal)
+        : 15;
+    const angle = (mins / 60) * Math.PI * 2 - Math.PI / 2;
+    const cx = 78;
+    const cy = 78;
+    const r = 48;
+    const ex = (cx + r * Math.cos(angle)).toFixed(1);
+    const ey = (cy + r * Math.sin(angle)).toFixed(1);
+    const largeArc = mins > 30 ? 1 : 0;
+
+    return (
+      '<div class="dot-jump-svg-wrap">' +
+      '<svg class="dot-jump-svg" width="640" height="152" viewBox="0 0 640 152">' +
+      '<rect x="2" y="2" width="636" height="148" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2" />' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#ffffff" stroke="#d97706" stroke-width="3" />' +
+      '<path d="M ' + cx + " " + cy + " L " + cx + " " + (cy - r) + " A " + r + " " + r + " 0 " + largeArc + " 1 " + ex + " " + ey + ' Z" fill="#fde68a" />' +
+      '<text x="' + cx + '" y="' + (cy - 32) + '" text-anchor="middle" font-size="12" font-weight="bold" fill="#92400e">60</text>' +
+      '<text x="' + (cx + 35) + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="12" font-weight="bold" fill="#92400e">15</text>' +
+      '<text x="' + cx + '" y="' + (cy + 42) + '" text-anchor="middle" font-size="12" font-weight="bold" fill="#92400e">30</text>' +
+      '<text x="' + (cx - 35) + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="12" font-weight="bold" fill="#92400e">45</text>' +
+      '<text x="156" y="34" font-size="15" font-weight="bold" fill="#92400e">時間の計算表（100ではなく「60進法」）</text>' +
+      '<text x="156" y="64" font-size="14" font-weight="bold" fill="#0f172a">1分 ＝ 60秒 ／ 1時間 ＝ 60分 ／ 1日 ＝ 24時間</text>' +
+      '<text x="156" y="92" font-size="14" font-weight="bold" fill="#0f172a">0.25時間＝15分 ／ 0.5時間＝30分 ／ 0.75時間＝45分 ／ 0.1時間＝6分</text>' +
+      '<text x="156" y="124" font-size="13" font-weight="bold" fill="#b45309">時間 → 分は「×60」 ／ 分 → 時間は「÷60」で計算しよう！</text>' +
+      "</svg></div>"
+    );
+  }
+
+  /* 速さ・縮尺SVG */
+  function buildSpeedOrScaleSvg(isScale) {
+    if (isScale) {
+      return (
+        '<div class="dot-jump-svg-wrap">' +
+        '<svg class="dot-jump-svg" width="640" height="148" viewBox="0 0 640 148">' +
+        '<rect x="2" y="2" width="636" height="144" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />' +
+        '<text x="20" y="30" font-size="15" font-weight="bold" fill="#4c1d95">縮尺（地図と実際の大きさ）のポイント</text>' +
+        '<rect x="20" y="46" width="286" height="62" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="2" />' +
+        '<text x="163" y="70" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">長さ：縮尺の分母を1回かける</text>' +
+        '<text x="163" y="94" text-anchor="middle" font-size="13" fill="#475569">1km ＝ 1000m ＝ 100000cm（0が5つ）</text>' +
+        '<rect x="332" y="46" width="288" height="62" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />' +
+        '<text x="476" y="70" text-anchor="middle" font-size="14" font-weight="bold" fill="#4c1d95">面積：たて・よこを先に実寸 m へ</text>' +
+        '<text x="476" y="94" text-anchor="middle" font-size="13" fill="#4c1d95">実寸で面積(m²)を出し ÷10000 で ha</text>' +
+        '<text x="20" y="132" font-size="13" font-weight="bold" fill="#5b21b6">目安：縮尺1/25000なら 4cm ＝ 1km ／ 縮尺1/10000なら 1cm×1cm ＝ 1ha</text>' +
+        "</svg></div>"
+      );
+    }
+    return (
+      '<div class="dot-jump-svg-wrap">' +
+      '<svg class="dot-jump-svg" width="640" height="148" viewBox="0 0 640 148">' +
+      '<rect x="2" y="2" width="636" height="144" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />' +
+      '<text x="20" y="30" font-size="15" font-weight="bold" fill="#4c1d95">速さの単位変換（時速・分速・秒速）</text>' +
+      '<rect x="20" y="48" width="164" height="54" rx="8" fill="#ffffff" stroke="#7c3aed" stroke-width="2" />' +
+      '<text x="102" y="72" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">時速 (km/時)</text>' +
+      '<text x="102" y="92" text-anchor="middle" font-size="12" fill="#475569">例：時速 36 km</text>' +
+      '<text x="218" y="78" text-anchor="middle" font-size="12" font-weight="bold" fill="#dc2626">×1000÷60</text>' +
+      '<rect x="252" y="48" width="160" height="54" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="2" />' +
+      '<text x="332" y="72" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">分速 (m/分)</text>' +
+      '<text x="332" y="92" text-anchor="middle" font-size="12" fill="#4c1d95">例：分速 600 m</text>' +
+      '<text x="438" y="78" text-anchor="middle" font-size="12" font-weight="bold" fill="#dc2626">÷60</text>' +
+      '<rect x="462" y="48" width="158" height="54" rx="8" fill="#ddd6fe" stroke="#5b21b6" stroke-width="2" />' +
+      '<text x="541" y="72" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">秒速 (m/秒)</text>' +
+      '<text x="541" y="92" text-anchor="middle" font-size="12" fill="#4c1d95">例：秒速 10 m</text>' +
+      '<text x="20" y="130" font-size="13" font-weight="bold" fill="#5b21b6">ダイレクト公式：時速(km/時) ÷ 3.6 ＝ 秒速(m/秒) ／ 秒速 × 3.6 ＝ 時速</text>' +
+      "</svg></div>"
+    );
+  }
+
+  /* 汎用図解ディスパッチャ */
+  function buildDiagramSvg(diagramType, explain, domain) {
+    const ex = explain || {};
+    if (diagramType === "clock") return buildClockDiagramSvg(ex);
+    if (diagramType === "speed_36") return buildSpeedOrScaleSvg(false);
+    if (diagramType === "scale_map") return buildSpeedOrScaleSvg(true);
+
+    const key = resolvePosterKey(domain, diagramType);
+    if (key === "time") return buildClockDiagramSvg(ex);
+    if (key === "speed_scale") return buildSpeedOrScaleSvg(false);
+    return buildDotTrackSvg(key, ex.fromUnit, ex.toUnit);
+  }
+
+  /* ----------------------------------------------------------------------
+     ポスター型「黄色い1の換算マトリクス表」HTML生成（図鑑＆確認ボード共用）
+     ---------------------------------------------------------------------- */
+  function renderMatrixCardHtml(posterKey) {
+    const cfg = POSTER_DOMAINS[posterKey];
+    if (!cfg) return "";
+
+    let inner = "";
+    if (cfg.isSpecial) {
+      if (posterKey === "time") {
+        inner += buildClockDiagramSvg(null);
+        inner +=
+          '<div class="matrix-scroll"><table class="unit-matrix-table">' +
+          "<thead><tr><th>単位</th><th>換算ルール</th><th>小数の時間との対応</th></tr></thead>" +
+          "<tbody>" +
+          '<tr><td class="row-head">1 分</td><td class="cell-mul">60 秒</td><td>0.1 時間 ＝ 6 分</td></tr>' +
+          '<tr><td class="row-head">1 時間</td><td class="cell-mul">60 分（＝ 3600 秒）</td><td>0.25 時間 ＝ 15 分 ／ 0.5 時間 ＝ 30 分</td></tr>' +
+          '<tr><td class="row-head">1 日</td><td class="cell-mul">24 時間</td><td>0.75 時間 ＝ 45 分 ／ 0.05 時間 ＝ 3 分</td></tr>' +
+          "</tbody></table></div>";
+      } else {
+        inner += buildSpeedOrScaleSvg(false);
+        inner += buildSpeedOrScaleSvg(true);
+      }
+    } else {
+      inner += buildDotTrackSvg(posterKey, null, null);
+      const thHtml =
+        "<th>単位</th>" +
+        cfg.headers.map(function (h) { return "<th>1 " + esc(h) + " ＝</th>"; }).join("");
+
+      const trHtml = cfg.rows
+        .map(function (r, rIdx) {
+          const cells = r.vals
+            .map(function (v, cIdx) {
+              const cls = v === "1" ? "cell-one" : cIdx < rIdx ? "cell-mul" : "cell-div";
+              return '<td class="' + cls + '">' + esc(v) + "</td>";
+            })
+            .join("");
+          return '<tr><td class="row-head">' + esc(r.unit) + "</td>" + cells + "</tr>";
+        })
+        .join("");
+
+      inner +=
+        '<div class="matrix-scroll"><table class="unit-matrix-table"><thead><tr>' +
+        thHtml +
+        "</tr></thead><tbody>" +
+        trHtml +
+        "</tbody></table></div>";
+    }
+
+    inner += '<div class="poster-memo-box" style="border-left-color:' + cfg.color + ';">' + rubyOnly(cfg.memo) + "</div>";
+
+    return (
+      '<div class="unit-matrix-box" style="border-color:' + cfg.color + ';">' +
+      '<div class="unit-matrix-header" style="background:' + cfg.color + ';">' +
+      "<span>" + esc(cfg.name) + " の単位の計算表</span>" +
+      '<span style="font-size:13px;">黄色い「1」が基準（左が整数・右が小数）</span>' +
+      "</div>" +
+      '<div class="unit-matrix-body">' + inner + "</div>" +
+      "</div>"
+    );
+  }
+
+  /* 出発前30秒確認ボード用：そのレベルで使う計算表を自動選択 */
+  function renderBriefingTableHtml(levelId) {
+    const id = Number(levelId);
+    if (id === 1) return renderMatrixCardHtml("length") + renderMatrixCardHtml("volume_cubic");
+    if (id === 2) return renderMatrixCardHtml("weight") + renderMatrixCardHtml("time");
+    if (id === 3) return renderMatrixCardHtml("area");
+    if (id === 4) return renderMatrixCardHtml("volume_cubic");
+    if (id === 5) return renderMatrixCardHtml("time") + renderMatrixCardHtml("speed_scale");
+    return renderMatrixCardHtml("speed_scale") + renderMatrixCardHtml("area");
+  }
+
+  /* ----------------------------------------------------------------------
+     つまずき原因の自動診断（1行でズバリ・青い点線ボックスなし）
      ---------------------------------------------------------------------- */
   function diagnoseMistake(record) {
     if (!record || record.isCorrect) return "";
@@ -35,18 +432,15 @@
     const userTxt = String(record.userAnswerText || "");
 
     if (userTxt.indexOf("時間切れ") !== -1 || userTxt === "未入力" || userTxt === "未選択") {
-      return "時間内に答えを決められなかったよ。まずは下の図で変換ルールをゆっくり確認しよう。";
+      return "時間切れ（未入力）だったよ。まずは下のドット図で何マス動くかゆっくり数えよう。";
     }
-
     if (q.domain === "time" && ex.factor === 60) {
-      return "時間の変換は100ではなく「60」でくり上がる60進法だよ（1時間＝60分、1分＝60秒）。";
+      return "時間は100ではなく「60」でくり上がるよ（1時間＝60分、1分＝60秒）。";
     }
-
     if ((ex.fromUnit === "dL" || ex.toUnit === "dL") && q.domain === "volume") {
-      return "dL（デシリットル）と mL（ミリリットル）を取り違えやすいよ。1L＝10dL、1dL＝100mL を図で確かめよう。";
+      return "dL と mL の位置に注意！ L のすぐ右が dL（1マス）、mL はさらに2マス右だよ。";
     }
 
-    /* 数値比率による桁ずれ・逆算ミス判定 */
     let uNum = record.userNumericVal;
     if (!Number.isFinite(uNum)) {
       const m = userTxt.match(/-?\d+(\.\d+)?/);
@@ -56,244 +450,97 @@
 
     if (Number.isFinite(uNum) && Number.isFinite(target) && uNum > 0 && target > 0) {
       const ratio = uNum / target;
-      if (Math.abs(ratio - 10) < 0.01) {
-        return "0が1つ多かった（または小数点が右に1ケタずれすぎた）よ。倍率をもう1回確認しよう。";
-      }
-      if (Math.abs(ratio - 0.1) < 0.001) {
-        return "0が1つ足りなかった（または小数点が左に1ケタずれた）よ。何ケタ動かすか図で数えよう。";
-      }
-      if (Math.abs(ratio - 100) < 0.05) {
-        return "0が2つ多かったよ（100倍ズレ）。面積や体積の0の数に気をつけよう。";
-      }
-      if (Math.abs(ratio - 0.01) < 0.0005) {
-        return "0が2つ足りなかったよ。大きい単位から小さい単位へ直すときの0の数を確かめよう。";
-      }
-      if (ex.factor && ex.factor > 1 && Math.abs(ratio - ex.factor * ex.factor) < 0.5) {
-        return "かける（大きくする）とわる（小さくする）が逆になってしまったよ。単位が小さくなると数字は大きくなるよ。";
-      }
-      if (ex.factor && ex.factor > 1 && Math.abs(ratio - 1 / (ex.factor * ex.factor)) < 0.001) {
-        return "わる（小さくする）とかける（大きくする）が逆になってしまったよ。";
+      if (Math.abs(ratio - 10) < 0.01) return "ドットを右へ1マス多く数えすぎた（0が1つ多い）よ。空き丸（○）の数を確かめよう。";
+      if (Math.abs(ratio - 0.1) < 0.001) return "ドットを1マス数え忘れた（0が1つ足りない）よ。下の赤い／青いアーチを数えよう。";
+      if (Math.abs(ratio - 100) < 0.05) return "2マス（100倍）ずれて大きすぎたよ。出発とゴールの位置を見直そう。";
+      if (Math.abs(ratio - 0.01) < 0.0005) return "2マス（100分の1）小さすぎたよ。空き丸（○）も1マスとして数えよう。";
+      if (ex.factor && ex.factor > 1 && (Math.abs(ratio - ex.factor * ex.factor) < 0.5 || Math.abs(ratio - 1 / (ex.factor * ex.factor)) < 0.001)) {
+        return "右移動（×10）と左移動（÷10）が逆になったよ。右へ行くと数は大きく、左へ行くと小さくなるよ。";
       }
     }
-
-    return "変換の倍率や小数点の移動方向がずれていたよ。下の図と式を1ステップずつ見直そう。";
+    return "ドット移動の数と方向を、下の図で1マスずつ確認しよう。";
   }
 
   /* ----------------------------------------------------------------------
-     ステップ2：単元別SVG図解ビルダー
-     ---------------------------------------------------------------------- */
-  function buildStairsSvg(steps, labels, highlightFrom, highlightTo, title) {
-    const w = 520;
-    const h = 156;
-    let body = '<rect x="0" y="0" width="' + w + '" height="' + h + '" rx="10" fill="#f8fafc" stroke="#cbd5e1" />';
-    body += '<text x="16" y="24" font-size="13" font-weight="bold" fill="#0f2942">' + esc(title) + "</text>";
-
-    const count = steps.length;
-    const boxW = Math.floor((w - 48) / count) - 10;
-    for (let i = 0; i < count; i++) {
-      const x = 24 + i * (boxW + 10);
-      const y = 42 + i * 16;
-      const u = steps[i];
-      const isHit = u === highlightFrom || u === highlightTo;
-      const fill = u === highlightFrom ? "#dbeafe" : u === highlightTo ? "#fef3c7" : "#ffffff";
-      const stroke = u === highlightFrom ? "#2563eb" : u === highlightTo ? "#d97706" : "#94a3b8";
-
-      body += '<rect x="' + x + '" y="' + y + '" width="' + boxW + '" height="34" rx="6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (isHit ? 2.5 : 1.5) + '" />';
-      body += '<text x="' + (x + boxW / 2) + '" y="' + (y + 22) + '" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">' + esc(u) + "</text>";
-
-      if (i < count - 1 && labels[i]) {
-        const mx = x + boxW + 5;
-        body += '<text x="' + mx + '" y="' + (y + 12) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="#1d4ed8">' + esc(labels[i]) + "</text>";
-      }
-    }
-    body += '<text x="16" y="144" font-size="12" font-weight="bold" fill="#475569">右（小さい単位）へ進むと「かけ算（0が増える）」 ／ 左（大きい単位）へもどると「わり算」</text>';
-    return '<svg viewBox="0 0 ' + w + " " + h + '" style="width:100%;max-width:520px;height:auto;display:block;">' + body + "</svg>";
-  }
-
-  function buildAreaSquaresSvg() {
-    return (
-      '<svg viewBox="0 0 520 156" style="width:100%;max-width:520px;height:auto;display:block;">' +
-      '<rect x="0" y="0" width="520" height="156" rx="10" fill="#f0fdf4" stroke="#86efac" />' +
-      '<text x="16" y="24" font-size="13" font-weight="bold" fill="#14532d">面積の100倍階段（1辺が10倍になると、面積は 10×10＝100倍！）</text>' +
-      '<rect x="18" y="42" width="104" height="68" rx="8" fill="#ffffff" stroke="#16a34a" stroke-width="2" />' +
-      '<text x="70" y="68" text-anchor="middle" font-size="16" font-weight="bold" fill="#0f172a">1 m²</text>' +
-      '<text x="70" y="92" text-anchor="middle" font-size="12" fill="#475569">1m × 1m</text>' +
-      '<text x="134" y="80" text-anchor="middle" font-size="12" font-weight="bold" fill="#15803d">×100</text>' +
-      '<rect x="148" y="42" width="104" height="68" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2" />' +
-      '<text x="200" y="68" text-anchor="middle" font-size="16" font-weight="bold" fill="#0f172a">1 a</text>' +
-      '<text x="200" y="92" text-anchor="middle" font-size="12" fill="#166534">10m × 10m</text>' +
-      '<text x="264" y="80" text-anchor="middle" font-size="12" font-weight="bold" fill="#15803d">×100</text>' +
-      '<rect x="278" y="42" width="104" height="68" rx="8" fill="#bbf7d0" stroke="#15803d" stroke-width="2" />' +
-      '<text x="330" y="68" text-anchor="middle" font-size="16" font-weight="bold" fill="#0f172a">1 ha</text>' +
-      '<text x="330" y="92" text-anchor="middle" font-size="12" fill="#166534">100m × 100m</text>' +
-      '<text x="394" y="80" text-anchor="middle" font-size="12" font-weight="bold" fill="#15803d">×100</text>' +
-      '<rect x="408" y="42" width="96" height="68" rx="8" fill="#86efac" stroke="#14532d" stroke-width="2" />' +
-      '<text x="456" y="68" text-anchor="middle" font-size="16" font-weight="bold" fill="#0f172a">1 km²</text>' +
-      '<text x="456" y="92" text-anchor="middle" font-size="12" fill="#14532d">1km × 1km</text>' +
-      '<text x="18" y="138" font-size="12" font-weight="bold" fill="#14532d">※ 1m² ＝ 100cm × 100cm ＝ 10000cm²（0が4つ） ／ 1ha ＝ 10000m²</text>' +
-      "</svg>"
-    );
-  }
-
-  function buildCubeLiterSvg() {
-    return (
-      '<svg viewBox="0 0 520 156" style="width:100%;max-width:520px;height:auto;display:block;">' +
-      '<rect x="0" y="0" width="520" height="156" rx="10" fill="#eff6ff" stroke="#93c5fd" />' +
-      '<text x="16" y="24" font-size="13" font-weight="bold" fill="#1e3a8a">体積（cm³・m³）と 水のかさ（mL・L）の橋渡し</text>' +
-      '<rect x="20" y="42" width="136" height="72" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="2" />' +
-      '<text x="88" y="68" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">1 cm³ ＝ 1 mL</text>' +
-      '<text x="88" y="94" text-anchor="middle" font-size="12" fill="#475569">1cmサイコロ1個分</text>' +
-      '<rect x="174" y="42" width="156" height="72" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2" />' +
-      '<text x="252" y="68" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e3a8a">1000 cm³ ＝ 1 L</text>' +
-      '<text x="252" y="94" text-anchor="middle" font-size="12" fill="#1e40af">10×10×10cm（牛乳1本）</text>' +
-      '<rect x="348" y="42" width="154" height="72" rx="8" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="2" />' +
-      '<text x="425" y="68" text-anchor="middle" font-size="15" font-weight="bold" fill="#1e3a8a">1 m³ ＝ 1000 L</text>' +
-      '<text x="425" y="94" text-anchor="middle" font-size="12" fill="#1e40af">100万cm³（＝1 kL）</text>' +
-      '<text x="20" y="138" font-size="12" font-weight="bold" fill="#1e3a8a">※ 1dL ＝ 100mL ＝ 100cm³ ／ 1m³ ＝ 100×100×100 ＝ 1000000cm³（0が6つ）</text>' +
-      "</svg>"
-    );
-  }
-
-  function buildClockSvg(explain) {
-    const mins = explain && explain.toUnit === "分" && Number(explain.targetVal) > 0 && Number(explain.targetVal) < 60
-      ? Number(explain.targetVal)
-      : 15;
-    const angle = (mins / 60) * Math.PI * 2 - Math.PI / 2;
-    const cx = 74;
-    const cy = 80;
-    const r = 46;
-    const ex = (cx + r * Math.cos(angle)).toFixed(1);
-    const ey = (cy + r * Math.sin(angle)).toFixed(1);
-    const largeArc = mins > 30 ? 1 : 0;
-
-    return (
-      '<svg viewBox="0 0 520 156" style="width:100%;max-width:520px;height:auto;display:block;">' +
-      '<rect x="0" y="0" width="520" height="156" rx="10" fill="#f5f3ff" stroke="#c4b5fd" />' +
-      '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#ffffff" stroke="#7c3aed" stroke-width="3" />' +
-      '<path d="M ' + cx + " " + cy + " L " + cx + " " + (cy - r) + " A " + r + " " + r + " 0 " + largeArc + " 1 " + ex + " " + ey + ' Z" fill="#ddd6fe" />' +
-      '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="#4c1d95">60</text>' +
-      '<text x="' + (cx + 34) + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="#4c1d95">15</text>' +
-      '<text x="' + cx + '" y="' + (cy + 40) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="#4c1d95">30</text>' +
-      '<text x="' + (cx - 34) + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="11" font-weight="bold" fill="#4c1d95">45</text>' +
-      '<text x="148" y="36" font-size="14" font-weight="bold" fill="#4c1d95">時間の60進法チェック（1周 ＝ 60分）</text>' +
-      '<text x="148" y="64" font-size="13" font-weight="bold" fill="#0f172a">0.25時間 ＝ 15分 ／ 0.5時間 ＝ 30分 ／ 0.75時間 ＝ 45分</text>' +
-      '<text x="148" y="90" font-size="13" font-weight="bold" fill="#0f172a">0.1時間 ＝ 6分 ／ 0.2時間 ＝ 12分 ／ 0.05時間 ＝ 3分</text>' +
-      '<text x="148" y="120" font-size="12" font-weight="bold" fill="#6d28d9">時間 → 分は「×60」、分 → 時間は「÷60」（100ではない！）</text>' +
-      "</svg>"
-    );
-  }
-
-  function buildSpeed36Svg() {
-    return (
-      '<svg viewBox="0 0 520 156" style="width:100%;max-width:520px;height:auto;display:block;">' +
-      '<rect x="0" y="0" width="520" height="156" rx="10" fill="#fef2f2" stroke="#fca5a5" />' +
-      '<text x="16" y="26" font-size="13" font-weight="bold" fill="#991b1b">速さの3単位変換（時速・分速・秒速）</text>' +
-      '<rect x="20" y="44" width="136" height="58" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="2" />' +
-      '<text x="88" y="70" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">時速 (km/時)</text>' +
-      '<text x="88" y="90" text-anchor="middle" font-size="12" fill="#475569">例：時速 36 km</text>' +
-      '<text x="180" y="68" text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">×1000÷60</text>' +
-      '<rect x="204" y="44" width="132" height="58" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="2" />' +
-      '<text x="270" y="70" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">分速 (m/分)</text>' +
-      '<text x="270" y="90" text-anchor="middle" font-size="12" fill="#7f1d1d">例：分速 600 m</text>' +
-      '<text x="358" y="68" text-anchor="middle" font-size="12" font-weight="bold" fill="#dc2626">÷60</text>' +
-      '<rect x="380" y="44" width="122" height="58" rx="8" fill="#fecaca" stroke="#b91c1c" stroke-width="2" />' +
-      '<text x="441" y="70" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">秒速 (m/秒)</text>' +
-      '<text x="441" y="90" text-anchor="middle" font-size="12" fill="#7f1d1d">例：秒速 10 m</text>' +
-      '<text x="20" y="132" font-size="13" font-weight="bold" fill="#991b1b">ダイレクト公式：時速(km/時) ÷ 3.6 ＝ 秒速(m/秒) ／ 秒速 × 3.6 ＝ 時速</text>' +
-      "</svg>"
-    );
-  }
-
-  function buildScaleMapSvg() {
-    return (
-      '<svg viewBox="0 0 520 156" style="width:100%;max-width:520px;height:auto;display:block;">' +
-      '<rect x="0" y="0" width="520" height="156" rx="10" fill="#ecfeff" stroke="#67e8f9" />' +
-      '<text x="16" y="26" font-size="13" font-weight="bold" fill="#155e75">縮尺（地図と実際の大きさ）の2大ルール</text>' +
-      '<rect x="20" y="42" width="230" height="72" rx="8" fill="#ffffff" stroke="#0891b2" stroke-width="2" />' +
-      '<text x="135" y="66" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">長さ：縮尺の分母を1回かける</text>' +
-      '<text x="135" y="94" text-anchor="middle" font-size="12" fill="#334155">1km ＝ 1000m ＝ 100000cm（0が5つ）</text>' +
-      '<rect x="270" y="42" width="230" height="72" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="2" />' +
-      '<text x="385" y="66" text-anchor="middle" font-size="14" font-weight="bold" fill="#0f172a">面積：たて・よこを先に実寸へ</text>' +
-      '<text x="385" y="94" text-anchor="middle" font-size="12" fill="#155e75">1辺ずつ m に直してから 面積 → ha</text>' +
-      '<text x="20" y="138" font-size="12" font-weight="bold" fill="#155e75">※ 縮尺1/25000なら 4cm ＝ 1km ／ 縮尺1/10000なら 1cm×1cm ＝ 1ha</text>' +
-      "</svg>"
-    );
-  }
-
-  function buildDiagramSvg(diagramType, explain) {
-    const ex = explain || {};
-    if (diagramType === "stairs_length") {
-      return buildStairsSvg(["km", "m", "cm", "mm"], ["×1000", "×100", "×10"], ex.fromUnit, ex.toUnit, "長さの単位の階段");
-    }
-    if (diagramType === "stairs_volume") {
-      return buildStairsSvg(["kL", "L", "dL", "mL"], ["×1000", "×10", "×100"], ex.fromUnit, ex.toUnit, "かさの単位の階段（dLに注意！）");
-    }
-    if (diagramType === "stairs_weight") {
-      return buildStairsSvg(["t", "kg", "g", "mg"], ["×1000", "×1000", "×1000"], ex.fromUnit, ex.toUnit, "重さの単位の階段（ぜんぶ1000倍！）");
-    }
-    if (diagramType === "stairs_length_volume") {
-      return (
-        buildStairsSvg(["km", "m", "cm", "mm"], ["×1000", "×100", "×10"], null, null, "長さの階段") +
-        '<div style="height:8px;"></div>' +
-        buildStairsSvg(["kL", "L", "dL", "mL"], ["×1000", "×10", "×100"], null, null, "かさの階段")
-      );
-    }
-    if (diagramType === "stairs_weight_time") {
-      return (
-        buildStairsSvg(["t", "kg", "g", "mg"], ["×1000", "×1000", "×1000"], null, null, "重さの階段") +
-        '<div style="height:8px;"></div>' +
-        buildClockSvg(null)
-      );
-    }
-    if (diagramType === "area_squares") return buildAreaSquaresSvg();
-    if (diagramType === "cube_liter") return buildCubeLiterSvg();
-    if (diagramType === "clock") return buildClockSvg(ex);
-    if (diagramType === "speed_36") return buildSpeed36Svg();
-    if (diagramType === "scale_map") return buildScaleMapSvg();
-    return buildStairsSvg(["km", "m", "cm", "mm"], ["×1000", "×100", "×10"], ex.fromUnit, ex.toUnit, "単位の階段");
-  }
-
-  /* ----------------------------------------------------------------------
-     ステップ3：位取りマス目・小数点ワープ図解
+     小数点ワープ図解（隠れた小数点・追加0・消える0をくっきり表示）
      ---------------------------------------------------------------------- */
   function buildDecimalWarpHtml(explain) {
     if (!explain || typeof explain.shiftSteps !== "number" || explain.shiftSteps === 0) {
       return (
-        '<p style="margin:0;font-weight:bold;color:#0f2942;">計算の式：' +
+        '<div class="warp-flow-box"><strong>計算の式：</strong>' +
         esc(explain ? explain.stepSummary : "") +
-        "</p>"
+        "</div>"
       );
     }
 
-    const srcStr = global.UnitData.fmtNum(explain.sourceVal);
-    const dstStr = global.UnitData.fmtNum(explain.targetVal);
+    const srcRaw = global.UnitData.fmtNum(explain.sourceVal);
+    const dstRaw = global.UnitData.fmtNum(explain.targetVal);
     const steps = explain.shiftSteps;
-    const dirLabel = steps > 0
-      ? "右へ " + steps + " ケタ動かす（×" + global.UnitData.fmtNum(explain.factor) + "）"
-      : "左へ " + Math.abs(steps) + " ケタ動かす（÷" + global.UnitData.fmtNum(explain.factor) + "）";
+    const isMul = steps > 0;
+    const absSteps = Math.abs(steps);
 
-    function renderCells(numStr) {
-      return numStr
-        .split("")
-        .map(function (ch) {
-          const cls = ch === "." ? "warp-cell is-dot" : "warp-cell";
-          return '<span class="' + cls + '">' + esc(ch) + "</span>";
-        })
-        .join("");
+    /* 整数の右端に隠れている「.」を見せてから動かす */
+    const srcWithDot = srcRaw.indexOf(".") === -1 ? srcRaw + "." : srcRaw;
+
+    function cellsHtml(str) {
+      return (
+        '<span class="warp-group">' +
+        str
+          .split("")
+          .map(function (ch) {
+            const cls = ch === "." ? "warp-cell is-dot" : "warp-cell";
+            return '<span class="' + cls + '">' + esc(ch) + "</span>";
+          })
+          .join("") +
+        "</span>"
+      );
     }
 
+    const pillText = isMul
+      ? "右へ " + absSteps + " ケタ（×" + global.UnitData.fmtNum(explain.factor) + "）"
+      : "左へ " + absSteps + " ケタ（÷" + global.UnitData.fmtNum(explain.factor) + "）";
+
     return (
-      '<div class="warp-cells">' +
-      renderCells(srcStr) +
-      '<span class="warp-arrow-label"> → ' + esc(dirLabel) + " → </span>" +
-      renderCells(dstStr) +
+      '<div class="warp-flow-box">' +
+      cellsHtml(srcWithDot) +
+      '<span class="warp-arrow-pill ' + (isMul ? "is-mul" : "is-div") + '">' + esc(pillText) + "</span>" +
+      cellsHtml(dstRaw) +
+      '<span style="font-weight:bold;color:#0f2942;margin-left:4px;">' + esc(explain.toUnit || "") + "</span>" +
       "</div>" +
-      '<p style="margin:4px 0 0;font-size:14px;color:#334155;">式：' + esc(explain.stepSummary) + "</p>"
+      '<p style="margin:0;font-size:14px;color:#475569;font-weight:bold;">式：' + esc(explain.stepSummary) + "</p>"
+    );
+  }
+
+  /* 関連する辞典用語チップを自動抽出（文中に点線ボックスを混ぜず下部に分離） */
+  function collectRelatedGlossaryChips(q) {
+    if (!global.GlossaryHelper) return "";
+    const ex = q.explain || {};
+    const combinedText = [q.promptMain, ex.ruleText, ex.analogy].join(" ");
+    const allTerms = global.GlossaryHelper.getAllTerms();
+    const matched = [];
+
+    allTerms.forEach(function (term) {
+      if (matched.length >= 4) return;
+      const words = Array.isArray(term.matchWords) ? term.matchWords : [term.term];
+      const hit = words.some(function (w) { return combinedText.indexOf(w) !== -1; });
+      if (hit) matched.push(term);
+    });
+
+    if (matched.length === 0) return "";
+    return (
+      '<div class="glossary-chip-row">' +
+      '<span class="glossary-chip-label">ことば辞典：</span>' +
+      matched
+        .map(function (t) {
+          return '<button type="button" class="glossary-chip" data-glossary-id="' + esc(t.id) + '">' + esc(t.term) + "</button>";
+        })
+        .join("") +
+      "</div>"
     );
   }
 
   /* ----------------------------------------------------------------------
-     4ステップ丁寧解説カードHTML
+     縦1列のゆったり丁寧解説カードHTML
      ---------------------------------------------------------------------- */
   function renderExplainCardHtml(record) {
     const q = record.question;
@@ -301,52 +548,56 @@
     const diagText = record.isCorrect ? "" : diagnoseMistake(record);
 
     let html = '<article class="explain-card ' + (record.isCorrect ? "is-correct" : "is-wrong") + '">';
+
+    /* 見出し＋正誤チップ */
     html += '<div class="explain-header">';
     html += '<h4 class="explain-q-title">第' + (record.questionIndex + 1) + "問：" + esc(q.promptMain) + "</h4>";
     html += '<div class="answer-compare-row">';
     html += '<span class="ans-chip is-correct">正解：' + esc(record.correctAnswerText) + "</span>";
     html +=
-      '<span class="ans-chip ' +
-      (record.isCorrect ? "is-correct" : "is-wrong") +
-      '">あなたの答え：' +
-      esc(record.userAnswerText) +
-      "</span>";
+      '<span class="ans-chip ' + (record.isCorrect ? "is-correct" : "is-wrong") + '">あなたの答え：' +
+      esc(record.userAnswerText) + "</span>";
     html += "</div></div>";
 
     if (record.equivalentNote) {
       html += '<div class="hint-step-item">' + esc(record.equivalentNote) + "</div>";
     }
 
-    /* ステップ1：つまずき原因診断（誤答時） */
+    /* 1. つまずき診断（誤答時のみ・1行ズバリ） */
     if (!record.isCorrect && diagText) {
-      html += '<div class="explain-diagnosis">ステップ1（つまずき診断）：' + rich(diagText) + "</div>";
+      html += '<div class="explain-diagnosis">なぜまちがえた？：' + rubyOnly(diagText) + "</div>";
     }
 
-    html += '<div class="explain-grid">';
-
-    /* ステップ2：図解 */
-    html += '<div class="explain-step-box">';
-    html += '<h5 class="explain-step-title">ステップ2：図でイメージをつかもう</h5>';
-    html += buildDiagramSvg(ex.diagramType, ex);
+    /* 2. 10倍ドットジャンプ図解（横幅いっぱい・文字見切れゼロ） */
+    html += '<div class="explain-section-block">';
+    html += '<h5 class="explain-step-title">1. 図で見る（右へ1マス＝×10 ／ 左へ1マス＝÷10）</h5>';
+    html += buildDiagramSvg(ex.diagramType, ex, q.domain);
     html += "</div>";
 
-    /* ステップ3＆4：計算・小数点ワープ・身近なたとえ */
-    html += '<div class="explain-step-box">';
-    html += '<h5 class="explain-step-title">ステップ3：計算と小数点の移動</h5>';
-    html += '<p style="margin:0 0 8px;">' + rich(ex.ruleText || "") + "</p>";
+    /* 3. 小数点ワープ＆解き方ルール */
+    html += '<div class="explain-section-block">';
+    html += '<h5 class="explain-step-title">2. 小数点の移動と計算</h5>';
+    html += '<p class="explain-rule-text">' + rubyOnly(ex.ruleText || "") + "</p>";
     html += buildDecimalWarpHtml(ex);
-    if (ex.analogy) {
-      html += '<h5 class="explain-step-title" style="margin-top:12px;">ステップ4：身近なもののたとえ</h5>';
-      html += '<p style="margin:0;font-size:14px;color:#334155;">' + rich(ex.analogy) + "</p>";
-    }
     html += "</div>";
 
-    html += "</div></article>";
+    /* 4. 身近なたとえ ＆ 用語チップ（下部に静かに分離） */
+    const chipsHtml = collectRelatedGlossaryChips(q);
+    if (ex.analogy || chipsHtml) {
+      html += '<div class="explain-footer-strip">';
+      if (ex.analogy) {
+        html += '<p class="analogy-note"><strong>身近なたとえ：</strong>' + rubyOnly(ex.analogy) + "</p>";
+      }
+      html += chipsHtml;
+      html += "</div>";
+    }
+
+    html += "</article>";
     return html;
   }
 
   /* ----------------------------------------------------------------------
-     リザルト画面＆印刷用テスト用紙一覧の描画
+     リザルト画面＆印刷用テスト用紙一覧レンダリング
      ---------------------------------------------------------------------- */
   function renderResultScreen(session, finishInfo, callbacks) {
     const cb = callbacks || {};
@@ -397,12 +648,8 @@
       if (finishInfo && finishInfo.newlyUnlockedLabel) {
         lines.push('<strong style="color:#15803d;">' + esc(finishInfo.newlyUnlockedLabel) + "</strong>");
       }
-      if (finishInfo && finishInfo.coinsGained > 0) {
-        lines.push("獲得コイン：+" + finishInfo.coinsGained + " コイン");
-      }
-      if (finishInfo && finishInfo.stampsGained > 0) {
-        lines.push("獲得学習スタンプ：+" + finishInfo.stampsGained + " スタンプ");
-      }
+      if (finishInfo && finishInfo.coinsGained > 0) lines.push("獲得コイン：+" + finishInfo.coinsGained + " コイン");
+      if (finishInfo && finishInfo.stampsGained > 0) lines.push("獲得学習スタンプ：+" + finishInfo.stampsGained + " スタンプ");
       if (finishInfo && Array.isArray(finishInfo.notes)) {
         finishInfo.notes.forEach(function (n) { lines.push(esc(n)); });
       }
@@ -454,14 +701,12 @@
         .map(function (r) {
           const ex = r.question.explain || {};
           return (
-            "<tr>" +
-            "<td>" + (r.questionIndex + 1) + "</td>" +
+            "<tr><td>" + (r.questionIndex + 1) + "</td>" +
             "<td>" + esc(r.question.promptMain) + "</td>" +
             "<td>" + esc(r.userAnswerText) + "</td>" +
             "<td>" + (r.isCorrect ? "○" : "×") + "</td>" +
             "<td>" + esc(r.correctAnswerText) + "</td>" +
-            "<td>" + esc(ex.stepSummary || "") + "</td>" +
-            "</tr>"
+            "<td>" + esc(ex.stepSummary || "") + "</td></tr>"
           );
         })
         .join("");
@@ -470,8 +715,7 @@
         "<h2>単位マスター 復習用テスト結果シート</h2>" +
         "<p>" + esc(session.subtitle) + " ／ 得点：" + scorePct + "点（" + session.correctCount + "/" + session.totalCount + "）</p>" +
         '<table class="print-table"><thead><tr><th>番号</th><th>問題</th><th>あなたの答え</th><th>判定</th><th>正解</th><th>解き方メモ</th></tr></thead><tbody>' +
-        rows +
-        "</tbody></table>";
+        rows + "</tbody></table>";
     }
 
     if (countWrong) countWrong.textContent = String(wrongRecords.length);
@@ -498,7 +742,7 @@
   function bindGlossaryDelegation(containerEl, onOpenTerm) {
     if (!containerEl) return;
     containerEl.addEventListener("click", function (ev) {
-      const btn = ev.target.closest(".glossary-term");
+      const btn = ev.target.closest("[data-glossary-id]");
       if (!btn) return;
       const id = btn.getAttribute("data-glossary-id");
       if (id && typeof onOpenTerm === "function") onOpenTerm(id);
@@ -506,9 +750,12 @@
   }
 
   global.UnitExplainer = {
+    POSTER_DOMAINS: POSTER_DOMAINS,
     diagnoseMistake: diagnoseMistake,
     buildDiagramSvg: buildDiagramSvg,
     buildDecimalWarpHtml: buildDecimalWarpHtml,
+    renderMatrixCardHtml: renderMatrixCardHtml,
+    renderBriefingTableHtml: renderBriefingTableHtml,
     renderExplainCardHtml: renderExplainCardHtml,
     renderResultScreen: renderResultScreen,
     bindGlossaryDelegation: bindGlossaryDelegation
