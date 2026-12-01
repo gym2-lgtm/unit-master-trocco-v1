@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f2942" />
+  <title>トロッコアドベンチャー：単位マスター</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body data-ruby-mode="hard">
+  <!-- 3Dトロッコ背景キャンバス -->
+  <canvas id="trocco-canvas" aria-hidden="true"></canvas>
+
+  <!-- 常設トップバー -->
+  <header class="app-topbar">
+    <div class="topbar-left">
+      <button type="button" id="btn-topbar-profile" class="topbar-pill" title="プロフィール切替・設定">
+        <span id="topbar-member-badge" class="member-dot"></span>
+        <span id="topbar-member-name">プレイヤー1</span>
+      </button>
+      <div class="topbar-currency-wrap">
+        <span class="currency-pill coin-pill">コイン <strong id="topbar-coins">0</strong></span>
+        <span class="currency-pill stamp-pill">スタンプ <strong id="topbar-stamps">0</strong></span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="btn-topbar-ruby" class="topbar-pill">
+        <span id="topbar-ruby-label">むずかしい言葉だけ</span>
+      </button>
+      <button type="button" id="btn-topbar-mute" class="topbar-pill" aria-pressed="false">
+        <span class="mute-text">音声ON</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 1. ホーム画面 -->
+  <main id="screen-home" class="screen">
+    <div class="screen-inner">
+      <section class="hero-card">
+        <p class="hero-eyebrow">小学3〜5年 単位変換・中学受験対応 学習ゲーム</p>
+        <h1 class="hero-title">トロッコアドベンチャー<br />単位マスター</h1>
+      </section>
+
+      <!-- プレイヤー切替 -->
+      <section class="panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">プレイヤー選択</h2>
+          <button type="button" id="btn-home-manage-members" class="pill-btn">メンバー管理</button>
+        </div>
+        <div id="home-member-pills" class="member-pills-row"></div>
+        <p id="home-summary-line" class="summary-caption">基礎クリア 0 / 6 ｜ トロッコ開通 0 / 6 ｜ やり直しBOX 0問</p>
+      </section>
+
+      <!-- SVG線路開通マップ -->
+      <section class="panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">線路開通マップ（基礎90点以上でトロッコ開通）</h2>
+          <button type="button" id="btn-open-garage-shortcut" class="pill-btn accent-pill">3Dガレージ</button>
+        </div>
+        <div id="home-route-map" class="route-map-container"></div>
+      </section>
+
+      <!-- 今日の3分ミッション ＆ ごほうびチケット進捗 -->
+      <section class="panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">今日の3分ミッション（1日最大3スタンプ）</h2>
+          <span id="daily-stamp-status" class="status-tag">今日のスタンプ 0 / 3</span>
+        </div>
+        <div id="home-daily-missions" class="mission-grid"></div>
+        <div id="home-tickets-bar" class="tickets-summary-bar" hidden></div>
+      </section>
+
+      <!-- モード1＆2：レベル別 基礎トレーニング＆トロッコステージ -->
+      <section class="panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">1. レベル別 基礎トレーニング ＆ トロッコステージ</h2>
+          <span class="caption-note">基礎90点以上でトロッコ解放 ／ トロッコクリアで次レベル解放</span>
+        </div>
+        <div id="home-level-grid" class="level-grid"></div>
+      </section>
+
+      <!-- モード3：苦手克服・バランス実力テスト -->
+      <section class="panel-card">
+        <h2 class="panel-title">2. 苦手克服・バランス実力テスト（自力入力）</h2>
+        <p class="panel-desc">過去の誤答データから苦手な分野を5割、他分野を5割のテスト用紙バランスで毎回ランダム作問します。</p>
+        <div class="form-grid">
+          <label class="form-field">
+            <span>問題数</span>
+            <select id="test-count-select" class="select-input">
+              <option value="10" selected>10問テスト（標準）</option>
+              <option value="15">15問テスト（しっかり）</option>
+              <option value="20">20問テスト（総仕上げ）</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>出題範囲</span>
+            <select id="test-domain-select" class="select-input">
+              <option value="auto" selected>苦手バランス自動編成（おすすめ）</option>
+              <option value="length">長さ（mm・cm・m・km）集中</option>
+              <option value="volume">かさ（mL・dL・L・kL）集中</option>
+              <option value="weight">重さ（mg・g・kg・t）集中</option>
+              <option value="time">時間（秒・分・時間・日）集中</option>
+              <option value="area">面積（cm2・m2・a・ha・km2）集中</option>
+              <option value="cubic_speed">体積・容積・速さ 集中</option>
+            </select>
+          </label>
+          <label class="form-field">
+            <span>難易度帯</span>
+            <select id="test-diff-select" class="select-input">
+              <option value="basic">基礎中心（Lv.1〜2）</option>
+              <option value="standard" selected>標準ミックス（Lv.1〜4）</option>
+              <option value="advanced">応用込み（Lv.2〜5）</option>
+            </select>
+          </label>
+        </div>
+        <div class="action-top-gap">
+          <button type="button" id="btn-start-balance-test" class="primary-launch-btn">バランス実力テストを開始</button>
+        </div>
+      </section>
+
+      <!-- モード4：間違いやり直しBOX ＆ モード5：最難関ステージ -->
+      <div class="two-col-grid">
+        <section class="panel-card">
+          <div class="panel-header-row">
+            <h2 class="panel-title">3. 間違いやり直しBOX</h2>
+            <span id="home-retry-badge" class="obstacle-badge is-clear">障害物 0件</span>
+          </div>
+          <p class="panel-desc">実力テストで間違えた問題や、2択で2回つまずいた弱点だけを自力入力で撤去します。</p>
+          <button type="button" id="btn-start-retry-box" class="warning-action-btn full-width-btn">やり直しBOXを開く</button>
+        </section>
+
+        <section class="panel-card challenge-panel">
+          <div class="panel-header-row">
+            <h2 class="panel-title">4. 最難関ステージ（塾・受験）</h2>
+            <span id="home-challenge-clear-count" class="status-tag">ノーヒント制覇 0 / 8</span>
+          </div>
+          <p class="panel-desc">複合計算・水そう・速さ・縮尺など全8分野を逆算ランダム作問。3段階の手ほどきヒント付きです。</p>
+          <div class="stack-8">
+            <select id="challenge-cat-select" class="select-input">
+              <option value="random" selected>全8カテゴリからランダム作問</option>
+              <option value="mixed_calc">1. 異種単位の混合加減</option>
+              <option value="time_adv">2. 小数・分数の時間変換</option>
+              <option value="area_inv">3. 面積の超桁またぎ・辺の逆算</option>
+              <option value="water_tank">4. 水そうの体積・容積・深さ逆算</option>
+              <option value="speed_conv">5. 速さの3単位変換（時速・分速・秒速）</option>
+              <option value="unit_density">6. 単位量あたり・人口密度・重さ</option>
+              <option value="map_scale">7. 縮尺（地図の距離・面積）</option>
+              <option value="decimal_trap">8. 超ひっかけ小数点・複名数</option>
+            </select>
+            <button type="button" id="btn-start-challenge" class="challenge-launch-btn full-width-btn">最難関ステージに挑戦</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- 下部サブナビ -->
+      <div class="subnav-grid">
+        <button type="button" id="btn-open-garage" class="secondary-nav-btn">3Dトロッコガレージ</button>
+        <button type="button" id="btn-open-encyclopedia" class="secondary-nav-btn">単位マスター図鑑・カルテ</button>
+        <button type="button" id="btn-open-settings" class="secondary-nav-btn">設定・プロフィール</button>
+        <button type="button" id="btn-open-parent" class="secondary-nav-btn parent-nav-btn">保護者管理（暗証番号）</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 2. 出発前30秒確認ボード -->
+  <section id="screen-briefing" class="screen" hidden>
+    <div class="screen-inner">
+      <div class="panel-card">
+        <div class="panel-header-row">
+          <span id="briefing-badge" class="status-tag">出発前の確認ボード</span>
+          <button type="button" id="btn-briefing-back" class="pill-btn">ホームへ戻る</button>
+        </div>
+        <h2 id="briefing-title" class="panel-title">Lv.1 出発前の3つの約束</h2>
+        <p class="panel-desc">最初にこの図とルールを頭に入れてから出発しましょう。2回目からはすぐ出発できます。</p>
+        <div id="briefing-svg-wrap" class="svg-diagram-box"></div>
+        <ol id="briefing-rules-list" class="briefing-rules-list"></ol>
+        <div class="action-top-gap">
+          <button type="button" id="btn-briefing-start" class="primary-launch-btn">わかった！出発する</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 2択トロッコ画面（スマホ1画面固定・スクロールなし） -->
+  <section id="screen-play-trocco" class="screen play-screen" hidden>
+    <div id="detour-flash-overlay" class="detour-flash" hidden></div>
+
+    <div class="play-hud-top">
+      <div class="hud-row">
+        <span id="hud-progress" class="hud-badge">第1問 ／ 全10問</span>
+        <span id="hud-area" class="hud-badge hud-area">エリア1：鉱山洞窟</span>
+        <span id="hud-combo" class="hud-badge">連続正解：0</span>
+        <div id="hud-lives" class="hud-lives" aria-label="残りライフ"></div>
+      </div>
+      <div class="timer-bar-wrap">
+        <div class="timer-bar-track">
+          <div id="hud-timer-fill" class="timer-bar-fill"></div>
+        </div>
+        <span id="hud-timer-text" class="timer-text">無制限</span>
+      </div>
+      <div class="hud-controls-row">
+        <button type="button" id="btn-trocco-commit" class="hud-mini-btn hud-commit-btn" hidden>このルートで決定</button>
+        <button type="button" id="btn-gyro-reset" class="hud-mini-btn">傾きリセット</button>
+        <button type="button" id="btn-trocco-quit" class="hud-mini-btn">中断して戻る</button>
+      </div>
+    </div>
+
+    <div id="detour-status-banner" class="detour-banner" hidden></div>
+
+    <div class="play-prompt-card">
+      <p id="trocco-prompt-sub" class="prompt-sub">正しい単位変換ルートを選ぼう</p>
+      <h2 id="trocco-prompt-main" class="prompt-title unit-formula">2.5 L ＝ ？ mL</h2>
+      <p id="trocco-prompt-hint" class="prompt-hint" hidden></p>
+    </div>
+
+    <div class="play-route-controls">
+      <button type="button" id="btn-route-left" class="route-btn route-left">
+        <span class="route-dir">ひだりルート（← / A）</span>
+        <strong id="route-left-label" class="route-label">2500 mL</strong>
+      </button>
+      <button type="button" id="btn-route-right" class="route-btn route-right">
+        <span class="route-dir">みぎルート（→ / D）</span>
+        <strong id="route-right-label" class="route-label">250 mL</strong>
+      </button>
+    </div>
+  </section>
+
+  <!-- 4. 自力入力ワーク画面（上部スクロール可＋下部テンキー固定） -->
+  <section id="screen-play-input" class="screen input-work-screen" hidden>
+    <div class="input-work-header">
+      <div class="input-header-left">
+        <span id="input-mode-badge" class="status-tag">バランス実力テスト</span>
+        <span id="input-progress-badge" class="hud-badge dark-badge">第1問 ／ 全10問</span>
+        <span id="input-status-extra" class="caption-note"></span>
+      </div>
+      <button type="button" id="btn-input-quit" class="pill-btn">中断して戻る</button>
+    </div>
+
+    <!-- 上部スクロール領域 -->
+    <div class="input-work-scroll" id="input-work-scroll">
+      <div class="input-work-inner">
+        <!-- 最難関ステージ専用コントロールバー -->
+        <div id="input-challenge-tools" class="challenge-toolbar" hidden>
+          <select id="challenge-category-inline" class="select-input">
+            <option value="random">全8カテゴリランダム</option>
+            <option value="mixed_calc">1. 異種単位の混合加減</option>
+            <option value="time_adv">2. 小数・分数の時間変換</option>
+            <option value="area_inv">3. 面積の超桁またぎ・辺の逆算</option>
+            <option value="water_tank">4. 水そうの体積・容積・深さ</option>
+            <option value="speed_conv">5. 速さの3単位変換</option>
+            <option value="unit_density">6. 単位量・人口密度・重さ</option>
+            <option value="map_scale">7. 縮尺（距離・面積）</option>
+            <option value="decimal_trap">8. 超ひっかけ小数点・複名数</option>
+          </select>
+          <button type="button" id="btn-challenge-new" class="pill-btn accent-pill">新しい問題を作問</button>
+          <button type="button" id="btn-challenge-hint" class="pill-btn">手ほどきヒント（0/3）</button>
+        </div>
+
+        <!-- 問題カード -->
+        <div class="input-question-card">
+          <p id="input-question-sub" class="input-q-sub">□にあてはまる数を入力しよう</p>
+          <h2 id="input-question-main" class="input-q-main">3.2 ha ＝ [ ？ ] a</h2>
+          <div id="input-fields-area" class="input-fields-area"></div>
+        </div>
+
+        <!-- 手ほどきヒント・1回目ミス時図解ヒント -->
+        <div id="input-hint-box" class="input-hint-box" hidden></div>
+
+        <!-- 即時フィードバック＆解説エリア（やり直しBOX・最難関用） -->
+        <div id="input-inline-feedback" class="input-inline-feedback" hidden></div>
+      </div>
+    </div>
+
+    <!-- 下部固定：単位ボタン群＋専用テンキー -->
+    <div id="input-dock" class="input-dock">
+      <div id="input-unit-buttons" class="unit-btn-row" hidden></div>
+      <div id="input-keypad" class="keypad-grid" role="group" aria-label="数字入力テンキー">
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn key-fn" data-key="BS">1字消す</button>
+
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn key-fn" data-key="C">全消し</button>
+
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn key-dot" data-key=".">.</button>
+
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn" data-key="00">00</button>
+        <button type="button" class="key-btn key-submit" id="btn-input-submit" data-key="ENTER">答える</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. リザルト・4ステップ丁寧解説画面 -->
+  <section id="screen-result" class="screen" hidden>
+    <div class="screen-inner">
+      <div class="panel-card result-hero-card">
+        <span id="result-status-badge" class="status-badge is-clear">クリア</span>
+        <h2 id="result-score-title" class="result-score-title">90点（9問 ／ 全10問）</h2>
+        <p id="result-meta-text" class="result-meta-text"></p>
+
+        <div id="result-reward-box" class="reward-summary-box" hidden></div>
+
+        <div class="result-action-row">
+          <button type="button" id="btn-retry-wrong-input" class="warning-action-btn" hidden>間違えた問題を自力入力でやり直す</button>
+          <button type="button" id="btn-result-next-stage" class="primary-launch-btn" hidden>次のステージへ進む</button>
+          <button type="button" id="btn-result-again" class="primary-launch-btn">もういちど挑戦</button>
+          <button type="button" id="btn-result-share" class="secondary-nav-btn">戦績カードを保存</button>
+          <button type="button" id="btn-result-print" class="secondary-nav-btn" hidden>テスト用紙一覧を印刷</button>
+          <button type="button" id="btn-result-home" class="secondary-nav-btn">ホームへ戻る</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-header-row">
+          <h3 class="panel-title">4ステップ丁寧解説（ことばをタップで辞典表示）</h3>
+          <button type="button" id="btn-result-ruby" class="pill-btn">
+            <span id="result-ruby-label">むずかしい言葉だけ</span>
+          </button>
+        </div>
+        <div class="tab-bar">
+          <button type="button" id="tab-report-wrong" class="tab-btn is-active">
+            間違えた問題（<span id="report-wrong-count">0</span>）
+          </button>
+          <button type="button" id="tab-report-all" class="tab-btn">
+            今回の全問題（<span id="report-all-count">0</span>）
+          </button>
+        </div>
+        <div id="report-cards-list" class="report-cards-list"></div>
+      </div>
+
+      <!-- 印刷専用テスト用紙一覧（画面上は非表示、印刷時のみ展開） -->
+      <div id="printable-test-sheet" class="printable-test-sheet"></div>
+    </div>
+  </section>
+
+  <!-- 6. 3Dトロッコカスタムガレージ -->
+  <section id="screen-garage" class="screen" hidden>
+    <div class="screen-inner">
+      <div class="panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">3Dトロッコ カスタムガレージ</h2>
+          <button type="button" class="pill-btn btn-back-home">ホームへ戻る</button>
+        </div>
+        <p class="summary-caption">所持コイン：<strong id="garage-coin-balance">0</strong> コイン（購入したパーツはその場で3Dトロッコに反映されます）</p>
+        <div class="garage-preview-banner">
+          <span>背景の3Dトロッコがリアルタイムで着せ替わります。火花テストボタンで火花の色も確認できます。</span>
+          <button type="button" id="btn-garage-test-spark" class="pill-btn accent-pill">火花テスト</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3 class="panel-title">1. 車体カラー</h3>
+        <div id="garage-body-list" class="garage-item-grid"></div>
+      </div>
+
+      <div class="panel-card">
+        <h3 class="panel-title">2. 火花エフェクト</h3>
+        <div id="garage-spark-list" class="garage-item-grid"></div>
+      </div>
+
+      <div class="panel-card">
+        <h3 class="panel-title">3. ヘッドライト</h3>
+        <div id="garage-light-list" class="garage-item-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. 単位マスター図鑑・苦手カルテ -->
+  <section id="screen-encyclopedia" class="screen" hidden>
+    <div class="screen-inner">
+      <div class="panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">単位マスター図鑑 ＆ 苦手カルテ</h2>
+          <button type="button" class="pill-btn btn-back-home">ホームへ戻る</button>
+        </div>
+        <div id="enc-domain-chart" class="domain-summary-grid"></div>
+      </div>
+
+      <div class="panel-card">
+        <div class="tab-bar">
+          <button type="button" id="enc-tab-patterns" class="tab-btn is-active">全48パターン習熟帳</button>
+          <button type="button" id="enc-tab-glossary" class="tab-btn">単位のことば辞典</button>
+        </div>
+
+        <div id="enc-filter-bar" class="filter-bar">
+          <select id="enc-level-filter" class="select-input">
+            <option value="ALL">すべてのレベル（Lv.1〜6）</option>
+            <option value="1">Lv.1：長さ・かさの基本</option>
+            <option value="2">Lv.2：重さ・時間・複名数</option>
+            <option value="3">Lv.3：小数変換と面積</option>
+            <option value="4">Lv.4：体積と容積の橋渡し</option>
+            <option value="5">Lv.5：時間小数・速さ・単位量</option>
+            <option value="6">Lv.6：全分野ミックス総合</option>
+          </select>
+        </div>
+
+        <div id="enc-pattern-grid" class="pattern-grid"></div>
+        <div id="enc-glossary-grid" class="glossary-grid" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. 設定・プロフィール画面 -->
+  <section id="screen-settings" class="screen" hidden>
+    <div class="screen-inner">
+      <div class="panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">設定・メンバー管理</h2>
+          <button type="button" class="pill-btn btn-back-home">ホームへ戻る</button>
+        </div>
+
+        <div class="settings-block">
+          <h3>現在のメンバー名の変更・削除</h3>
+          <div class="inline-form-row">
+            <input type="text" id="settings-rename-input" class="text-input" maxlength="12" placeholder="名前を入力" />
+            <button type="button" id="btn-rename-member" class="pill-btn">名前を変更</button>
+            <button type="button" id="btn-delete-member" class="pill-btn danger-btn">このメンバーを削除</button>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <h3>新しいメンバーを追加</h3>
+          <div class="inline-form-row">
+            <input type="text" id="settings-new-member-input" class="text-input" maxlength="12" placeholder="例：つむ・いろは" />
+            <button type="button" id="btn-add-member" class="pill-btn">メンバー追加</button>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <h3>表示・操作・3D画質設定</h3>
+          <div class="form-grid">
+            <label class="form-field">
+              <span>ふりがな表示（3段階）</span>
+              <select id="settings-ruby-select" class="select-input">
+                <option value="all">すべてルビ（低学年）</option>
+                <option value="hard">むずかしい言葉だけ</option>
+                <option value="none">ルビなし（大人）</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span>3D空間の画質設定</span>
+              <select id="settings-quality-select" class="select-input">
+                <option value="high">高画質（影・高精細）</option>
+                <option value="medium">標準（バランス）</option>
+                <option value="low">軽量（バッテリー節約）</option>
+              </select>
+            </label>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="settings-gyro-checkbox" />
+            <span>スマートフォンの傾き操作（ジャイロ）を有効にする</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. 保護者管理画面（暗証番号保護） -->
+  <section id="screen-parent" class="screen" hidden>
+    <div class="screen-inner">
+      <div class="panel-card">
+        <div class="panel-header-row">
+          <h2 class="panel-title">保護者管理メニュー</h2>
+          <button type="button" class="pill-btn btn-back-home">ホームへ戻る</button>
+        </div>
+        <p class="panel-desc">現在選択中のメンバー：<strong id="parent-active-member-name"></strong></p>
+
+        <div class="settings-block">
+          <h3>テスト対策用：トロッコステージ個別解放スイッチ</h3>
+          <p class="caption-note">ONにしたレベルは基礎90点未満でもすぐ挑戦できます（ホームに「テスト対策解放中」と表示）。</p>
+          <div id="parent-level-switches" class="parent-switch-grid"></div>
+          <div class="inline-form-row action-top-gap">
+            <button type="button" id="btn-parent-unlock-all" class="pill-btn accent-pill">全トロッコを一括解放</button>
+            <button type="button" id="btn-parent-reset-overrides" class="pill-btn">通常ロックに戻す</button>
+          </div>
+        </div>
+
+        <div class="settings-block">
+          <h3>家庭内ごほうびチケット設定（カスタムコインとは別管理）</h3>
+          <p class="caption-note">1日最大3個の「学習スタンプ」を貯めて引き換える目標を最大3件まで登録できます。</p>
+          <div class="inline-form-row">
+            <input type="text" id="parent-ticket-title" class="text-input" maxlength="24" placeholder="例：好きなスイーツ・本1冊" />
+            <input type="number" id="parent-ticket-target" class="text-input short-input" min="3" max="100" value="15" />
+            <span>スタンプで達成</span>
+            <button type="button" id="btn-parent-add-ticket" class="pill-btn accent-pill">目標を追加</button>
+          </div>
+          <div id="parent-ticket-list" class="ticket-admin-list"></div>
+        </div>
+
+        <div class="settings-block">
+          <h3>学習データのバックアップ・復元</h3>
+          <div class="inline-form-row">
+            <button type="button" id="btn-parent-export" class="pill-btn">セーブデータをJSON出力</button>
+            <button type="button" id="btn-parent-import" class="pill-btn">下のJSONから復元</button>
+          </div>
+          <textarea id="parent-import-area" class="backup-textarea" rows="4" placeholder="バックアップJSONをここに貼り付けて復元できます"></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- モーダル1：タップ式・単位ことば辞典 -->
+  <div id="modal-glossary" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="glossary-modal-title">
+      <span id="glossary-modal-category" class="status-tag">単位のことば</span>
+      <h3 id="glossary-modal-title" class="modal-title"></h3>
+      <p id="glossary-modal-reading" class="modal-reading"></p>
+      <p id="glossary-modal-desc" class="modal-body-text"></p>
+      <div class="modal-example-box">
+        <strong>わかりやすい例え：</strong>
+        <span id="glossary-modal-example"></span>
+      </div>
+      <button type="button" id="btn-close-glossary" class="primary-launch-btn">とじる</button>
+    </div>
+  </div>
+
+  <!-- モーダル2：保護者暗証番号入力 -->
+  <div id="modal-pin" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+      <div class="panel-header-row">
+        <h3 id="pin-modal-title" class="modal-title">保護者用 暗証番号</h3>
+        <button type="button" id="btn-close-pin" class="pill-btn">とじる</button>
+      </div>
+      <p class="panel-desc">暗証番号（7桁）を入力してください。</p>
+      <div id="pin-display" class="pin-display">-------</div>
+      <p id="pin-error" class="pin-error" hidden>暗証番号が違います。</p>
+      <div id="pin-keypad" class="pin-keypad-grid">
+        <button type="button" class="key-btn" data-pin="1">1</button>
+        <button type="button" class="key-btn" data-pin="2">2</button>
+        <button type="button" class="key-btn" data-pin="3">3</button>
+        <button type="button" class="key-btn" data-pin="4">4</button>
+        <button type="button" class="key-btn" data-pin="5">5</button>
+        <button type="button" class="key-btn" data-pin="6">6</button>
+        <button type="button" class="key-btn" data-pin="7">7</button>
+        <button type="button" class="key-btn" data-pin="8">8</button>
+        <button type="button" class="key-btn" data-pin="9">9</button>
+        <button type="button" class="key-btn key-fn" data-pin="C">全消し</button>
+        <button type="button" class="key-btn" data-pin="0">0</button>
+        <button type="button" class="key-btn key-fn" data-pin="BS">消す</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル3：戦績シェア・画像保存 -->
+  <div id="modal-share" class="modal-backdrop" hidden>
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true">
+      <div class="panel-header-row">
+        <h3 class="modal-title">プレイ戦績カード</h3>
+        <button type="button" id="btn-close-share" class="pill-btn">とじる</button>
+      </div>
+      <img id="share-preview-img" class="share-preview-img" alt="戦績カードプレビュー" />
+      <div class="result-action-row">
+        <button type="button" id="btn-share-download" class="primary-launch-btn">画像を保存（PNG）</button>
+        <button type="button" id="btn-share-copy" class="secondary-nav-btn">戦績テキストをコピー</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル4：ごほうび引換券 -->
+  <div id="modal-ticket-redeem" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <span class="status-tag">ごほうび引換券</span>
+      <h3 id="redeem-ticket-title" class="modal-title"></h3>
+      <p id="redeem-ticket-desc" class="modal-body-text"></p>
+      <div class="result-action-row">
+        <button type="button" id="btn-redeem-confirm" class="primary-launch-btn">保護者が確認して引き換える</button>
+        <button type="button" id="btn-close-redeem" class="secondary-nav-btn">あとで使う</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-banner" class="toast-banner" hidden></div>
+
+  <!-- スクリプト読み込み（依存順序厳守） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="./data/glossary.js"></script>
+  <script src="./data/units.js"></script>
+  <script src="./js/store.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/scene3d.js"></script>
+  <script src="./js/quiz.js"></script>
+  <script src="./js/explainer.js"></script>
+  <script src="./js/garage.js"></script>
+  <script src="./js/share.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>
