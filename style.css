@@ -1,7 +1,7 @@
 /* ==========================================================================
    style.css
-   トロッコアドベンチャー：単位マスター
-   メイリオ最優先・8px基準グリッド・絵文字ゼロ・スマホ1画面固定＆専用テンキーUI
+   トロッコアドベンチャー：単位マスター（UI刷新＆単位の計算表版）
+   メイリオ最優先・8px基準グリッド・絵文字ゼロ・高視認性レイアウト
    ========================================================================== */
 
 *,
@@ -23,9 +23,13 @@ body {
   font-size: 16px;
   line-height: 24px;
   color: #0f172a;
-  background-color: #0b1e33;
+  background-color: #eef2f7;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+body.is-3d-active {
+  background-color: #0b1e33;
 }
 
 button,
@@ -46,7 +50,10 @@ img {
   display: block;
 }
 
-/* 3段階ふりがな制御 */
+/* 3段階ふりがな制御（行間衝突防止） */
+ruby {
+  ruby-position: over;
+}
 body[data-ruby-mode="none"] ruby rt {
   display: none;
 }
@@ -55,11 +62,12 @@ body[data-ruby-mode="hard"] ruby.rb-easy rt {
 }
 body[data-ruby-mode="all"] ruby rt,
 body[data-ruby-mode="hard"] ruby.rb-hard rt {
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1;
+  color: #475569;
 }
 
-/* 3D背景キャンバス */
+/* 3D背景キャンバス（3Dアクティブ画面のみ表示し、ホーム等のチカチカを完全に解消） */
 #trocco-canvas {
   position: fixed;
   inset: 0;
@@ -67,6 +75,10 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   height: 100vh;
   z-index: 0;
   pointer-events: none;
+}
+
+body:not(.is-3d-active) #trocco-canvas {
+  display: none !important;
 }
 
 /* 常設トップバー */
@@ -80,9 +92,8 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   gap: 8px;
   padding: 8px 16px;
   min-height: 56px;
-  background: rgba(11, 30, 51, 0.92);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  background: #0f2942;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   flex-wrap: wrap;
 }
 
@@ -99,12 +110,13 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 8px 16px;
+  min-height: 36px;
+  padding: 6px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
+  font-size: 14px;
   font-weight: bold;
 }
 
@@ -113,8 +125,8 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .member-dot {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: #ffca28;
   display: inline-block;
@@ -132,12 +144,12 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .coin-pill {
-  background: rgba(217, 119, 6, 0.85);
+  background: #b45309;
   border: 1px solid #fde68a;
 }
 
 .stamp-pill {
-  background: rgba(21, 128, 61, 0.85);
+  background: #15803d;
   border: 1px solid #bbf7d0;
 }
 
@@ -150,42 +162,67 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .screen-inner {
-  max-width: 960px;
+  max-width: 880px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-/* ヒーローカード */
+/* スリム・ヒーローバナー */
 .hero-card {
-  background: linear-gradient(135deg, rgba(15, 41, 66, 0.94), rgba(29, 78, 216, 0.88));
+  background: #0f2942;
   color: #ffffff;
-  border: 2px solid #ffca28;
-  border-radius: 16px;
-  padding: 24px 16px;
-  text-align: center;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  border-left: 6px solid #ffca28;
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .hero-eyebrow {
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   color: #fde047;
+  font-size: 13px;
   font-weight: bold;
 }
 
 .hero-title {
   margin: 0;
-  font-size: clamp(24px, 4.5vw, 34px);
-  line-height: 1.35;
+  font-size: clamp(20px, 3.6vw, 26px);
+  line-height: 1.3;
 }
 
-/* パネルカード */
+.hero-table-btn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 2px solid #ffca28;
+  background: rgba(255, 202, 40, 0.14);
+  color: #fef08a;
+  font-size: 14px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.hero-table-btn:hover {
+  background: rgba(255, 202, 40, 0.28);
+}
+
+/* パネルカード（落ち着いたフラット白カード） */
 .panel-card {
-  background: rgba(255, 255, 255, 0.97);
-  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #dbe2ea;
+  border-radius: 12px;
   padding: 16px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.garage-glass-card {
+  background: rgba(255, 255, 255, 0.94);
 }
 
 .challenge-panel {
@@ -198,7 +235,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .panel-title {
@@ -214,18 +251,20 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 
 .panel-desc {
   margin: 0 0 16px;
-  color: #334155;
+  color: #475569;
+  font-size: 15px;
 }
 
 .summary-caption {
   margin: 8px 0 0;
-  color: #334155;
+  color: #475569;
+  font-size: 14px;
   font-weight: bold;
 }
 
 .caption-note {
-  font-size: 14px;
-  color: #475569;
+  font-size: 13px;
+  color: #64748b;
   font-weight: bold;
 }
 
@@ -235,7 +274,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   border-radius: 8px;
   background: #e2e8f0;
   color: #0f2942;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: bold;
 }
 
@@ -243,7 +282,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   display: inline-block;
   padding: 4px 12px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: bold;
   color: #ffffff;
   background: #dc2626;
@@ -281,12 +320,13 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .member-pill {
-  min-height: 40px;
-  padding: 8px 16px;
+  min-height: 36px;
+  padding: 6px 16px;
   border-radius: 999px;
   border: 2px solid #cbd5e1;
   background: #f8fafc;
   color: #0f172a;
+  font-size: 14px;
   font-weight: bold;
 }
 
@@ -296,18 +336,169 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   color: #9a3412;
 }
 
-/* 線路開通マップSVG */
+/* 線路開通マップSVG（高さ崩れ完全防止） */
 .route-map-container {
   width: 100%;
   overflow-x: auto;
-  padding: 8px 0;
 }
 
 .route-map-svg {
   width: 100%;
-  min-width: 600px;
+  min-width: 580px;
   height: auto;
+  aspect-ratio: 720 / 120;
   display: block;
+}
+
+/* ==========================================================================
+   レベル別 ステージ選択（すっきり縦1列リスト型）
+   ========================================================================== */
+.level-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid #e2e8f0;
+}
+
+.level-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+
+.level-row.is-locked {
+  background: #f8fafc;
+}
+
+.level-circle-icon {
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: bold;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.level-circle-icon.is-active {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.level-circle-icon.is-cleared {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.level-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.level-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.level-row-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  color: #0f172a;
+}
+
+.level-row.is-locked .level-row-title {
+  color: #64748b;
+}
+
+.level-row-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #64748b;
+}
+
+.override-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.level-row-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.level-btn {
+  min-height: 40px;
+  min-width: 96px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: none;
+  font-size: 14px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.level-btn.is-basic {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.level-btn.is-basic:hover:not(:disabled) {
+  background: #1e40af;
+}
+
+.level-btn.is-trocco {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+.level-btn.is-trocco:hover:not(:disabled) {
+  background: #c2410c;
+}
+
+.level-btn:disabled {
+  background: #e2e8f0;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .level-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .level-row-actions {
+    width: 100%;
+    padding-left: 62px;
+  }
+  .level-btn {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 /* 今日の3分ミッション */
@@ -319,8 +510,8 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 
 .mission-item {
   padding: 12px;
-  border-radius: 12px;
-  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
   background: #f8fafc;
   display: flex;
   flex-direction: column;
@@ -333,19 +524,20 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .mission-title {
+  font-size: 14px;
   font-weight: bold;
   color: #0f2942;
 }
 
 .mission-meta {
-  font-size: 14px;
+  font-size: 13px;
   color: #475569;
 }
 
 .tickets-summary-bar {
-  margin-top: 16px;
+  margin-top: 12px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #fffbeb;
   border: 2px solid #f59e0b;
   display: flex;
@@ -359,118 +551,20 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-/* レベル別カードグリッド */
-.level-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
-}
-
-.level-card {
-  border: 2px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 16px;
-  background: #f8fafc;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.level-card.is-cleared {
-  border-color: #16a34a;
-  background: #f0fdf4;
-}
-
-.level-card.is-locked {
-  background: #f1f5f9;
-  opacity: 0.78;
-}
-
-.level-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.level-badge {
-  padding: 2px 10px;
-  border-radius: 6px;
-  background: #0f2942;
-  color: #ffffff;
   font-size: 14px;
-  font-weight: bold;
 }
 
-.override-badge {
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #dbeafe;
-  color: #1e40af;
-  font-size: 12px;
-  font-weight: bold;
-}
-
-.level-card-title {
-  margin: 0;
-  font-size: 17px;
-  color: #0f2942;
-}
-
-.level-card-stats {
-  font-size: 14px;
-  color: #475569;
-  margin: 0;
-}
-
-.level-btn-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.level-action-btn {
-  min-height: 44px;
-  padding: 8px;
-  border-radius: 10px;
-  border: 2px solid #0f2942;
-  background: #ffffff;
-  color: #0f2942;
-  font-size: 14px;
-  font-weight: bold;
-}
-
-.level-action-btn.is-primary {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
-  color: #ffffff;
-}
-
-.level-action-btn.is-trocco {
-  background: #ea580c;
-  border-color: #ea580c;
-  color: #ffffff;
-}
-
-.level-action-btn:disabled {
-  background: #e2e8f0;
-  border-color: #cbd5e1;
-  color: #64748b;
-  cursor: not-allowed;
-}
-
-/* 汎用ボタン・入力フォーム */
+/* 汎用ボタン・フォーム */
 .pill-btn {
-  min-height: 40px;
-  padding: 8px 16px;
+  min-height: 36px;
+  padding: 6px 14px;
   border-radius: 999px;
-  border: 2px solid #cbd5e1;
+  border: 1px solid #cbd5e1;
   background: #f8fafc;
   color: #0f172a;
+  font-size: 14px;
   font-weight: bold;
+  white-space: nowrap;
 }
 
 .pill-btn.accent-pill {
@@ -492,35 +586,39 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 
 .primary-launch-btn {
   width: 100%;
-  min-height: 56px;
+  min-height: 52px;
   padding: 12px 24px;
   border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #ea580c, #f59e0b);
+  border-radius: 10px;
+  background: #ea580c;
   color: #ffffff;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: bold;
-  box-shadow: 0 4px 16px rgba(234, 88, 12, 0.35);
+}
+
+.primary-launch-btn:hover {
+  background: #c2410c;
 }
 
 .challenge-launch-btn {
   min-height: 48px;
   padding: 10px 16px;
   border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #0f2942, #1d4ed8);
+  border-radius: 10px;
+  background: #0f2942;
   color: #ffffff;
   font-weight: bold;
 }
 
 .secondary-nav-btn,
 .warning-action-btn {
-  min-height: 48px;
+  min-height: 46px;
   padding: 8px 16px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 2px solid #0f2942;
   background: #ffffff;
   color: #0f2942;
+  font-size: 15px;
   font-weight: bold;
 }
 
@@ -531,7 +629,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .parent-nav-btn {
-  border-color: #475569;
+  border-color: #64748b;
   color: #334155;
 }
 
@@ -544,23 +642,24 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 .form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
 .form-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  font-size: 14px;
   font-weight: bold;
 }
 
 .text-input,
 .select-input,
 .backup-textarea {
-  min-height: 44px;
+  min-height: 42px;
   padding: 8px 12px;
   border-radius: 8px;
-  border: 2px solid #cbd5e1;
+  border: 1px solid #cbd5e1;
   background: #ffffff;
   color: #0f172a;
 }
@@ -592,19 +691,16 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .checkbox-row input {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 /* 出発前確認ボード */
-.svg-diagram-box {
-  width: 100%;
-  padding: 16px;
-  border-radius: 12px;
-  background: #f8fafc;
-  border: 2px solid #cbd5e1;
+.briefing-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   margin-bottom: 16px;
-  overflow-x: auto;
 }
 
 .briefing-rules-list {
@@ -615,10 +711,148 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   gap: 8px;
   font-weight: bold;
   color: #0f2942;
+  line-height: 2.0;
 }
 
 /* ==========================================================================
-   3. 2択トロッコ画面（スマホ1画面固定・スクロールなし）
+   単位の計算表（ポスター風：分野カラーボタン＋10倍ドット＋黄色1マトリクス）
+   ========================================================================== */
+.poster-domain-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.poster-domain-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 3px solid transparent;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: bold;
+  opacity: 0.78;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.poster-domain-btn.is-active {
+  opacity: 1;
+  border-color: #0f172a;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.2);
+}
+
+.poster-rule-banner {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #f0f9ff;
+  border: 2px solid #0284c7;
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #0c4a6e;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.poster-rule-mul {
+  color: #dc2626;
+}
+
+.poster-rule-div {
+  color: #2563eb;
+}
+
+.unit-matrix-box {
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.unit-matrix-header {
+  padding: 10px 16px;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.unit-matrix-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.matrix-scroll {
+  overflow-x: auto;
+}
+
+.unit-matrix-table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  text-align: center;
+  font-size: 14px;
+}
+
+.unit-matrix-table th,
+.unit-matrix-table td {
+  border: 1px solid #cbd5e1;
+  padding: 8px 6px;
+  white-space: nowrap;
+}
+
+.unit-matrix-table th {
+  background: #f8fafc;
+  color: #0f172a;
+  font-weight: bold;
+}
+
+.unit-matrix-table .row-head {
+  background: #f8fafc;
+  text-align: left;
+  padding-left: 10px;
+  font-weight: bold;
+  color: #0f2942;
+}
+
+.unit-matrix-table .cell-one {
+  background: #fde047;
+  color: #0f172a;
+  font-weight: bold;
+  font-size: 16px;
+}
+
+.unit-matrix-table .cell-mul {
+  color: #0f172a;
+  font-weight: bold;
+}
+
+.unit-matrix-table .cell-div {
+  color: #0284c7;
+  font-weight: bold;
+}
+
+.poster-memo-box {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border-left: 4px solid #0284c7;
+  font-size: 14px;
+  color: #1e293b;
+  line-height: 1.9;
+}
+
+/* ==========================================================================
+   3. 2択トロッコ画面（3D背景・スマホ1画面固定）
    ========================================================================== */
 #screen-play-trocco:not([hidden]) {
   position: fixed;
@@ -648,11 +882,11 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .play-hud-top {
-  max-width: 960px;
+  max-width: 880px;
   width: 100%;
   margin: 0 auto;
   flex-shrink: 0;
-  background: rgba(15, 23, 42, 0.88);
+  background: rgba(15, 23, 42, 0.9);
   color: #ffffff;
   border-radius: 12px;
   padding: 8px 12px;
@@ -776,8 +1010,8 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   max-width: 600px;
   width: 100%;
   margin: 0 auto;
-  background: rgba(255, 255, 255, 0.96);
-  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.97);
+  border-radius: 14px;
   padding: 16px;
   text-align: center;
   border: 3px solid #0f2942;
@@ -809,7 +1043,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .play-route-controls {
-  max-width: 960px;
+  max-width: 880px;
   width: 100%;
   margin: 0 auto;
   flex-shrink: 0;
@@ -821,9 +1055,9 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 .route-btn {
   min-height: 84px;
   padding: 12px;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 3px solid rgba(255, 255, 255, 0.55);
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   color: #ffffff;
   display: flex;
   flex-direction: column;
@@ -864,7 +1098,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   bottom: 0;
   height: calc(100dvh - 56px);
   padding: 0;
-  background: #f1f5f9;
+  background: #eef2f7;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -878,7 +1112,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   gap: 8px;
   padding: 8px 16px;
   background: #ffffff;
-  border-bottom: 2px solid #cbd5e1;
+  border-bottom: 1px solid #cbd5e1;
 }
 
 .input-header-left {
@@ -911,7 +1145,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   padding: 12px;
   border-radius: 12px;
   background: #ffffff;
-  border: 2px solid #cbd5e1;
+  border: 1px solid #cbd5e1;
 }
 
 .challenge-toolbar .select-input {
@@ -921,10 +1155,9 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 
 .input-question-card {
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: 14px;
   padding: 16px;
   border: 2px solid #0f2942;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
 .input-q-sub {
@@ -948,7 +1181,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   flex-wrap: wrap;
   gap: 8px;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #f8fafc;
   border: 1px solid #cbd5e1;
 }
@@ -998,7 +1231,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .hint-step-item {
@@ -1006,6 +1239,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   border-radius: 8px;
   background: #ffffff;
   border-left: 4px solid #d97706;
+  line-height: 2.0;
 }
 
 .input-inline-feedback {
@@ -1028,7 +1262,6 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   background: #fef2f2;
 }
 
-/* 下部固定テンキー＆単位パネル */
 .input-dock {
   flex-shrink: 0;
   background: #0f2942;
@@ -1086,10 +1319,6 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   box-shadow: 0 2px 0 #94a3b8;
 }
 
-.key-btn:active {
-  transform: translateY(1px);
-}
-
 .key-fn {
   background: #cbd5e1;
   color: #1e293b;
@@ -1104,14 +1333,14 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 
 .key-submit {
   grid-column: span 2;
-  background: linear-gradient(135deg, #ea580c, #f59e0b);
+  background: #ea580c;
   color: #ffffff;
   font-size: 18px;
   box-shadow: 0 2px 0 #9a3412;
 }
 
 /* ==========================================================================
-   5. リザルト・4ステップ丁寧解説カード
+   5. リザルト・縦1列のゆったり丁寧解説カード
    ========================================================================== */
 .result-hero-card {
   text-align: center;
@@ -1125,13 +1354,8 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   color: #ffffff;
 }
 
-.status-badge.is-clear {
-  background: #15803d;
-}
-
-.status-badge.is-fail {
-  background: #dc2626;
-}
+.status-badge.is-clear { background: #15803d; }
+.status-badge.is-fail { background: #dc2626; }
 
 .result-score-title {
   margin: 8px 0;
@@ -1142,20 +1366,20 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 
 .result-meta-text {
   margin: 0 0 16px;
-  color: #334155;
+  color: #475569;
   font-weight: bold;
 }
 
 .reward-summary-box {
   margin: 12px auto;
-  padding: 16px;
-  border-radius: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
   background: #fffbeb;
   border: 2px solid #f59e0b;
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .result-action-row {
@@ -1174,12 +1398,13 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 }
 
 .tab-btn {
-  min-height: 44px;
+  min-height: 42px;
   padding: 8px 16px;
-  border-radius: 10px;
-  border: 2px solid #cbd5e1;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
   background: #f1f5f9;
   color: #334155;
+  font-size: 14px;
   font-weight: bold;
 }
 
@@ -1192,26 +1417,21 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 .report-cards-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 
 .explain-card {
   border: 2px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: 14px;
+  padding: 18px;
   background: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
-.explain-card.is-wrong {
-  border-color: #dc2626;
-}
-
-.explain-card.is-correct {
-  border-color: #16a34a;
-}
+.explain-card.is-wrong { border-color: #ef4444; }
+.explain-card.is-correct { border-color: #22c55e; }
 
 .explain-header {
   display: flex;
@@ -1219,13 +1439,13 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  padding-bottom: 10px;
   border-bottom: 1px solid #e2e8f0;
-  padding-bottom: 8px;
 }
 
 .explain-q-title {
   margin: 0;
-  font-size: 19px;
+  font-size: 20px;
   color: #0f2942;
 }
 
@@ -1238,54 +1458,73 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 .ans-chip {
   padding: 4px 12px;
   border-radius: 8px;
+  font-size: 15px;
   font-weight: bold;
 }
 
-.ans-chip.is-correct {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.ans-chip.is-wrong {
-  background: #fee2e2;
-  color: #991b1b;
-}
+.ans-chip.is-correct { background: #dcfce7; color: #166534; }
+.ans-chip.is-wrong { background: #fee2e2; color: #991b1b; }
 
 .explain-diagnosis {
-  padding: 12px;
-  border-radius: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
   background: #fef2f2;
   border-left: 4px solid #dc2626;
-  color: #7f1d1d;
+  color: #991b1b;
   font-weight: bold;
+  line-height: 2.0;
 }
 
-.explain-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 12px;
-}
-
-.explain-step-box {
-  padding: 12px;
+.explain-section-block {
+  padding: 14px;
   border-radius: 10px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .explain-step-title {
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 15px;
   color: #0f2942;
 }
 
-/* 位取りマス目・小数点ワープ図解 */
-.warp-cells {
+.explain-rule-text {
+  margin: 0;
+  color: #1e293b;
+  line-height: 2.15;
+}
+
+.dot-jump-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dot-jump-svg {
+  width: 100%;
+  min-width: 520px;
+  height: auto;
+  display: block;
+}
+
+/* 小数点ワープ図解（縦1列でくっきり表示） */
+.warp-flow-box {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+.warp-group {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
-  margin: 8px 0;
 }
 
 .warp-cell {
@@ -1301,35 +1540,80 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   font-size: 18px;
 }
 
-.warp-cell.is-added-zero {
-  border-color: #ea580c;
-  background: #fff7ed;
-  color: #c2410c;
-}
-
 .warp-cell.is-dot {
-  min-width: 20px;
+  min-width: 22px;
   border-color: #2563eb;
   background: #dbeafe;
   color: #1d4ed8;
 }
 
-.warp-arrow-label {
-  font-weight: bold;
-  color: #1d4ed8;
-  font-size: 14px;
+.warp-cell.is-added-zero {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
 }
 
-/* タップ式・単位ことば辞典ボタン */
-.glossary-term {
-  display: inline;
-  padding: 0 2px;
-  border: none;
-  border-bottom: 2px dashed #2563eb;
-  background: rgba(37, 99, 235, 0.08);
-  color: #1d4ed8;
+.warp-cell.is-trimmed-zero {
+  border-style: dashed;
+  border-color: #94a3b8;
+  background: #f1f5f9;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.warp-arrow-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 13px;
   font-weight: bold;
-  border-radius: 3px;
+  color: #ffffff;
+}
+
+.warp-arrow-pill.is-mul { background: #dc2626; }
+.warp-arrow-pill.is-div { background: #2563eb; }
+
+/* 下部分離の用語チップ＆身近なたとえ */
+.explain-footer-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.analogy-note {
+  margin: 0;
+  font-size: 14px;
+  color: #475569;
+  line-height: 2.0;
+}
+
+.glossary-chip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.glossary-chip-label {
+  font-size: 13px;
+  font-weight: bold;
+  color: #64748b;
+}
+
+.glossary-chip {
+  min-height: 30px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.glossary-chip:hover {
+  background: #dbeafe;
 }
 
 /* ==========================================================================
@@ -1356,7 +1640,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 
 .garage-item-card {
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 2px solid #cbd5e1;
   background: #f8fafc;
   display: flex;
@@ -1388,8 +1672,8 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 .pattern-card,
 .glossary-card {
   padding: 12px;
-  border-radius: 12px;
-  border: 2px solid #cbd5e1;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
   background: #ffffff;
   display: flex;
   flex-direction: column;
@@ -1428,7 +1712,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 .stamp-star { background: #fce7f3; color: #9d174d; }
 
 .filter-bar {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .settings-block {
@@ -1448,8 +1732,8 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 10px;
-  border: 2px solid #cbd5e1;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
   background: #f8fafc;
   font-weight: bold;
 }
@@ -1468,8 +1752,8 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 
 .ticket-admin-card {
   padding: 12px;
-  border-radius: 10px;
-  border: 2px solid #cbd5e1;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
   background: #f8fafc;
   display: flex;
   align-items: center;
@@ -1496,7 +1780,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   max-height: 88vh;
   overflow-y: auto;
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: 14px;
   padding: 20px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
 }
@@ -1515,6 +1799,10 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   margin: 0 0 8px;
   color: #475569;
   font-weight: bold;
+}
+
+.modal-body-text {
+  line-height: 2.0;
 }
 
 .modal-example-box {
@@ -1552,7 +1840,7 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
 .share-preview-img {
   width: 100%;
   border-radius: 10px;
-  border: 2px solid #cbd5e1;
+  border: 1px solid #cbd5e1;
   margin-bottom: 12px;
 }
 
@@ -1562,17 +1850,16 @@ body[data-ruby-mode="hard"] ruby.rb-hard rt {
   left: 50%;
   transform: translateX(-50%);
   z-index: 80;
-  padding: 12px 24px;
+  padding: 10px 20px;
   border-radius: 999px;
   background: #0f172a;
   color: #ffffff;
+  font-size: 14px;
   font-weight: bold;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
-/* ==========================================================================
-   印刷用テスト用紙CSS（バランス実力テスト一覧）
-   ========================================================================== */
+/* 印刷用テスト用紙CSS */
 .printable-test-sheet {
   display: none;
 }
