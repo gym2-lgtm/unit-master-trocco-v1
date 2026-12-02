@@ -9,10 +9,10 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body data-ruby-mode="hard">
-  <!-- 3Dトロッコ背景キャンバス（トロッコプレイ中＆ガレージのみ表示） -->
+  <!-- 3Dトロッコキャンバス（プレイ中＆改造スタジオのみ稼働） -->
   <canvas id="trocco-canvas" aria-hidden="true"></canvas>
 
-  <!-- すっきり1段トップバー（プレイ画面中は自動で非表示） -->
+  <!-- すっきり1段トップバー（プレイ中＆改造スタジオ中は自動で非表示） -->
   <header class="app-topbar">
     <button type="button" id="btn-topbar-profile" class="topbar-member-select" title="プレイヤー切替・設定">
       <span id="topbar-member-name">プレイヤー1</span>
@@ -39,7 +39,7 @@
   <main id="screen-home" class="screen home-screen">
     <div class="screen-inner home-inner">
 
-      <!-- タブ1：ステップアップクラス（初級・中級・上級 × Step 1〜4 連続20問） -->
+      <!-- タブ1：ステップアップクラス -->
       <div id="home-pane-stepup" class="home-pane">
         <div class="subtab-pill-row" id="stepup-tier-pills">
           <button type="button" class="subtab-pill is-active" data-stepup-view="all">すべて</button>
@@ -53,15 +53,15 @@
         <section class="clean-card stepup-roadmap-card">
           <h2 class="clean-card-heading">学びの順番（全級共通・4ステップ）</h2>
           <ol class="stepup-order-list">
-            <li><strong>Step 1：小数点の移動</strong>（×10・×100・×1000 ／ ÷10・÷100・÷1000 の準備運動）</li>
+            <li><strong>Step 1：小数点の移動</strong>（×10・×100・×1000 ／ ÷10・÷100・÷1000）</li>
             <li><strong>Step 2：1次元</strong>（長さ・重さ・かさの10倍ドット変換）</li>
-            <li><strong>Step 3：2次元</strong>（面積：正方形の理屈で 1m²＝10000cm²・a・ha・km²）</li>
-            <li><strong>Step 4：3次元</strong>（体積と容積：1mL＝1cm³、1L＝1000cm³ の橋渡し）</li>
+            <li><strong>Step 3：2次元</strong>（面積：1m²＝100cm×100cm＝10000cm²・a・ha・km²）</li>
+            <li><strong>Step 4：3次元</strong>（体積と容積：1mL＝1cm³、1L＝1000cm³）</li>
           </ol>
         </section>
       </div>
 
-      <!-- タブ2：トロッコステージ（線路開通マップ＋Lv.1〜6シンプルカード） -->
+      <!-- タブ2：トロッコステージ -->
       <div id="home-pane-trocco" class="home-pane" hidden>
         <div class="subtab-pill-row" id="trocco-sub-pills">
           <button type="button" class="subtab-pill is-active" data-trocco-view="levels">ステージ一覧</button>
@@ -76,7 +76,7 @@
           <section class="clean-card">
             <div class="panel-header-row">
               <h2 class="clean-card-heading">線路開通マップ</h2>
-              <button type="button" id="btn-open-garage-shortcut" class="pill-btn accent-pill">3Dガレージ</button>
+              <button type="button" id="btn-open-garage-shortcut" class="pill-btn accent-pill">トロッコ改造スタジオ</button>
             </div>
             <div id="home-route-map" class="route-map-container"></div>
           </section>
@@ -86,7 +86,6 @@
       <!-- タブ3：テスト・やり直しBOX・最難関ステージ -->
       <div id="home-pane-test" class="home-pane" hidden>
         <div class="clean-card-stack">
-          <!-- 間違いやり直しBOX -->
           <section class="clean-card">
             <div class="card-row-layout">
               <div class="circle-badge badge-red">BOX</div>
@@ -98,7 +97,6 @@
             </div>
           </section>
 
-          <!-- 苦手克服・バランス実力テスト -->
           <section class="clean-card">
             <div class="card-row-layout">
               <div class="circle-badge badge-blue">テスト</div>
@@ -142,7 +140,6 @@
             </div>
           </section>
 
-          <!-- 最難関ステージ -->
           <section class="clean-card">
             <div class="card-row-layout">
               <div class="circle-badge badge-navy">最難関</div>
@@ -169,7 +166,7 @@
         </div>
       </div>
 
-      <!-- タブ4：マイページ（プレイヤー切替・ミッション・ガレージ・計算表・保護者管理） -->
+      <!-- タブ4：マイページ -->
       <div id="home-pane-mypage" class="home-pane" hidden>
         <div class="clean-card-stack">
           <section class="clean-card">
@@ -194,8 +191,8 @@
             <button type="button" id="btn-open-garage" class="menu-row-btn">
               <span class="circle-badge badge-orange">3D</span>
               <span class="card-row-text">
-                <strong class="card-row-title">3Dトロッコ カスタムガレージ</strong>
-                <span class="card-row-sub">コインで車体・火花・ライトを着せ替え</span>
+                <strong class="card-row-title">3Dトロッコ 改造スタジオ</strong>
+                <span class="card-row-sub">ツートン塗装・質感・車輪・ウイング・ゼッケンを自由改造</span>
               </span>
               <span class="menu-arrow">＞</span>
             </button>
@@ -251,16 +248,16 @@
     </nav>
   </main>
 
-  <!-- 2. 出発前30秒確認ボード ＆ ステップアップ10秒つなぎカード兼用 -->
+  <!-- 2. 10秒確認カード（図解と短い言葉でスッキリ） -->
   <section id="screen-briefing" class="screen" hidden>
     <div class="screen-inner">
       <div class="clean-card">
         <div class="panel-header-row">
-          <span id="briefing-badge" class="status-tag">出発前の確認ボード</span>
+          <span id="briefing-badge" class="status-tag">10秒確認カード</span>
           <button type="button" id="btn-briefing-back" class="pill-btn">ホームへ戻る</button>
         </div>
-        <h2 id="briefing-title" class="panel-title">確認ボード</h2>
-        <p id="briefing-desc" class="panel-desc">この「単位の計算表」で動き方をイメージしてから出発しましょう。</p>
+        <h2 id="briefing-title" class="panel-title">確認カード</h2>
+        <p id="briefing-desc" class="panel-desc"></p>
         <div id="briefing-svg-wrap" class="briefing-table-wrap"></div>
         <ol id="briefing-rules-list" class="briefing-rules-list"></ol>
         <div class="action-top-gap">
@@ -270,7 +267,7 @@
     </div>
   </section>
 
-  <!-- 3. 2択トロッコ画面（トップバー非表示・100dvh完全フル画面固定） -->
+  <!-- 3. 2択トロッコ画面（後方TPS視点・100dvhフル画面固定） -->
   <section id="screen-play-trocco" class="screen play-screen" hidden>
     <div id="detour-flash-overlay" class="detour-flash" hidden></div>
 
@@ -314,7 +311,7 @@
     </div>
   </section>
 
-  <!-- 4. 自力入力ワーク画面（トップバー非表示・100dvhフル画面＋下部テンキー完全表示） -->
+  <!-- 4. 自力入力ワーク画面（100dvhフル画面＋下部テンキー完全表示） -->
   <section id="screen-play-input" class="screen input-work-screen" hidden>
     <div class="input-work-header">
       <div class="input-header-left">
@@ -423,36 +420,64 @@
     </div>
   </section>
 
-  <!-- 6. 3Dトロッコカスタムガレージ（3D背景ON） -->
-  <section id="screen-garage" class="screen" hidden>
-    <div class="screen-inner">
-      <div class="clean-card garage-glass-card">
-        <div class="panel-header-row">
-          <h2 class="clean-card-heading">3Dトロッコ カスタムガレージ</h2>
-          <button type="button" class="pill-btn btn-back-home">ホームへ戻る</button>
+  <!-- 6. 3Dトロッコ改造スタジオ（白ショールーム＋360度回転＋左パネル＋下部黒フッター） -->
+  <section id="screen-garage" class="screen studio-screen" hidden>
+    <div class="studio-body">
+      <!-- 3Dステージ操作オーバーレイ（背後の白スタジオ3Dキャンバスをドラッグ回転） -->
+      <div id="studio-viewport" class="studio-viewport">
+        <div class="studio-stage-header">
+          <div class="studio-brand-wrap">
+            <span class="studio-brand-sub">TROCCO CUSTOMIZER</span>
+            <h2 class="studio-brand-title">マイトロッコ改造スタジオ</h2>
+          </div>
+          <div class="studio-stage-meta">
+            <span class="studio-coin-pill">所持 <strong id="garage-coin-balance">0</strong> コイン</span>
+            <button type="button" id="btn-studio-exit" class="studio-close-btn">ホームへ</button>
+          </div>
         </div>
-        <p class="summary-caption">所持コイン：<strong id="garage-coin-balance">0</strong> コイン（購入すると即3D反映）</p>
-        <div class="garage-preview-banner">
-          <span>背景の3Dトロッコがリアルタイムで着せ替わります。</span>
-          <button type="button" id="btn-garage-test-spark" class="pill-btn accent-pill">火花テスト</button>
+
+        <div class="studio-drag-hint">ドラッグで360度回転</div>
+
+        <!-- 右端：視点＆部位切替ボタン（BODY / FRONT / SIDE / BACK / OTHER） -->
+        <div id="studio-angle-bar" class="studio-angle-bar" role="tablist" aria-label="改造部位・視点切替">
+          <button type="button" class="studio-angle-btn is-active" data-studio-tab="body">
+            <span class="angle-code">BODY</span>
+            <span class="angle-jp">塗装</span>
+          </button>
+          <button type="button" class="studio-angle-btn" data-studio-tab="front">
+            <span class="angle-code">FRONT</span>
+            <span class="angle-jp">正面</span>
+          </button>
+          <button type="button" class="studio-angle-btn" data-studio-tab="side">
+            <span class="angle-code">SIDE</span>
+            <span class="angle-jp">車輪</span>
+          </button>
+          <button type="button" class="studio-angle-btn" data-studio-tab="back">
+            <span class="angle-code">BACK</span>
+            <span class="angle-jp">後部</span>
+          </button>
+          <button type="button" class="studio-angle-btn" data-studio-tab="other">
+            <span class="angle-code">OTHER</span>
+            <span class="angle-jp">番号</span>
+          </button>
         </div>
       </div>
 
-      <div class="clean-card garage-glass-card">
-        <h3 class="clean-card-heading">1. 車体カラー</h3>
-        <div id="garage-body-list" class="garage-item-grid"></div>
-      </div>
-
-      <div class="clean-card garage-glass-card">
-        <h3 class="clean-card-heading">2. 火花エフェクト</h3>
-        <div id="garage-spark-list" class="garage-item-grid"></div>
-      </div>
-
-      <div class="clean-card garage-glass-card">
-        <h3 class="clean-card-heading">3. ヘッドライト</h3>
-        <div id="garage-light-list" class="garage-item-grid"></div>
-      </div>
+      <!-- カスタムコントロールパネル（PCは左・スマホは下半分） -->
+      <aside class="studio-panel" aria-label="カスタム設定パネル">
+        <div id="studio-panel-content" class="studio-panel-content"></div>
+      </aside>
     </div>
+
+    <!-- 下部黒フッターバー（リセット・仮装着合計コイン・保存決定） -->
+    <footer class="studio-footer">
+      <button type="button" id="btn-studio-reset" class="studio-footer-sub">もとに戻す</button>
+      <div id="studio-cost-summary" class="studio-cost-summary">追加コイン：0</div>
+      <button type="button" id="btn-studio-save" class="studio-save-btn">
+        <strong>SAVE DATA</strong>
+        <span id="studio-save-sub">この改造で決定</span>
+      </button>
+    </footer>
   </section>
 
   <!-- 7. 単位の計算表・図鑑・苦手カルテ -->
