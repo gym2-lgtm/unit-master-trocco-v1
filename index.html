@@ -700,6 +700,27 @@
   </div>
 
   <!-- トースト通知 -->
+  <!-- モーダル5：今日のレッスン便（受信ボックス） -->
+  <div id="modal-lesson-mail" class="modal-backdrop" hidden>
+    <div class="modal-card mail-modal-card" role="dialog" aria-modal="true" aria-labelledby="mail-modal-subject">
+      <div class="mail-modal-head">
+        <div>
+          <span class="mail-sender-tag">単位マスター指令室</span>
+          <h3 id="mail-modal-subject" class="mail-subject-title">今日のレッスン便</h3>
+        </div>
+        <div id="mail-done-stamp" class="mail-done-stamp" hidden>完了</div>
+      </div>
+
+      <p id="mail-modal-analysis" class="mail-analysis-box"></p>
+
+      <div id="mail-task-list" class="mail-task-list"></div>
+
+      <div class="mail-modal-footer">
+        <span id="mail-bonus-note" class="mail-bonus-note">2つともクリアで完了スタンプ＆+20コイン</span>
+        <button type="button" id="btn-close-mail" class="pill-btn">とじる</button>
+      </div>
+    </div>
+  </div>
   <div id="toast-banner" class="toast-banner" hidden></div>
 
   <!-- スクリプト読み込み（依存順序厳守） -->
