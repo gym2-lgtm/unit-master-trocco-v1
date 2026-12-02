@@ -1185,3 +1185,8 @@ body:not(.is-3d-active) #trocco-canvas {
   .print-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
   .print-table th, .print-table td { border: 1px solid #334155; padding: 6px 8px; text-align: left; }
 }
+/* 3Dガレージ用ボタン互換スタイル */
+.level-btn { min-height: 40px; padding: 8px 12px; border-radius: 8px; border: none; font-size: 14px; font-weight: bold; }
+.level-btn.is-basic { background: #1976d2; color: #ffffff; }
+.level-btn.is-trocco { background: #ea580c; color: #ffffff; }
+.level-btn:disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; }
