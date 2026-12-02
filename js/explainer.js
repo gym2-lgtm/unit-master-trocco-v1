@@ -1,7 +1,12 @@
 /* ==========================================================================
    js/explainer.js
-   トロッコアドベンチャー：単位マスター
-   「単位の計算表」＆ 10秒図解確認カード（重複文章削減・具体例中心）
+   トロッコアドベンチャー：単位マスター（v7）
+   - スマホ幅に完全フィットする4つの王道図解
+     Step 1：桁の部屋と小数点ジャンプ図
+     Step 2：k（キロ）＝1000倍の共通定規
+     Step 3：1辺の長さつき正方形階段（0の2セット可視化）
+     Step 4：サイコロ・牛乳パック・水槽の3兄弟図（立方体イラスト）
+   - 初級編の常時ヒント描画 ＆ ポスター型単位計算表 ＆ 丁寧解説カード
    ========================================================================== */
 
 (function (global) {
@@ -95,7 +100,7 @@
         { unit: "dL", vals: ["10000", "10", "1", "0.01"] },
         { unit: "mL ＝ cm³", vals: ["1000000", "1000", "100", "1"] }
       ],
-      memo: "超重要：1mL ＝ 1cm³（1辺1cmの立方体）、1L ＝ 1000cm³（1辺10cmの立方体）、1kL ＝ 1m³ ＝ 1000L です。"
+      memo: "超重要：1mL ＝ 1cm³（1辺1cmのサイコロ）、1L ＝ 1000cm³（1辺10cmの箱）、1kL ＝ 1m³ ＝ 1000L です。"
     },
     area: {
       id: "area",
@@ -162,309 +167,280 @@
     return -1;
   }
 
-  /* マス目セル生成ヘルパー（+0 は赤強調、/0 は打ち消し線） */
-  function renderTokenCells(tokens) {
-    return (
-      '<span class="warp-group">' +
-      tokens
-        .map(function (tk) {
-          if (tk === ".") return '<span class="warp-cell is-dot">.</span>';
-          if (tk.charAt(0) === "+") return '<span class="warp-cell is-added-zero">' + esc(tk.slice(1)) + "</span>";
-          if (tk.charAt(0) === "-") return '<span class="warp-cell is-trimmed-zero">' + esc(tk.slice(1)) + "</span>";
-          return '<span class="warp-cell">' + esc(tk) + "</span>";
-        })
-        .join("") +
-      "</span>"
-    );
-  }
-
-  function buildExampleCard(opts) {
-    const cls = opts.kind === "mul" ? "is-mul" : "is-div";
-    const arrowCls = opts.kind === "mul" ? "is-mul" : "is-div";
-    return (
-      '<div class="example-card ' + cls + '">' +
-      '<span class="example-card-tag">' + esc(opts.tag) + "</span>" +
-      '<div class="example-card-eq">' + esc(opts.eq) + "</div>" +
-      '<div class="warp-flow-box">' +
-      renderTokenCells(opts.fromTokens) +
-      '<span class="warp-arrow-pill ' + arrowCls + '">' + esc(opts.arrowText) + "</span>" +
-      renderTokenCells(opts.toTokens) +
-      (opts.unitSuffix ? '<strong style="color:#0f2942;">' + esc(opts.unitSuffix) + "</strong>" : "") +
-      "</div>" +
-      '<p class="example-card-note">' + esc(opts.note) + "</p>" +
-      "</div>"
-    );
-  }
-
   /* ----------------------------------------------------------------------
-     ステップアップ専用：具体例中心の「10秒確認カード」ビルダー
+     4つの王道図解（viewBox 360px基準：スマホで見切れゼロ・本物の図形イラスト）
      ---------------------------------------------------------------------- */
+
+  /* 王道図解1：桁の部屋と小数点ジャンプ図（Step 1） */
+  function buildConceptStep1Svg(tierId) {
+    const isBasic = !tierId || tierId === "basic";
+    return (
+      '<div class="concept-svg-wrap">' +
+      '<svg class="concept-svg" viewBox="0 0 360 208" role="img" aria-label="桁の部屋と小数点ジャンプ図">' +
+      '<rect x="1" y="1" width="358" height="206" rx="10" fill="#f8fafc" stroke="#1976d2" stroke-width="2" />' +
+      '<text x="12" y="22" font-size="12" font-weight="bold" fill="#0d47a1">桁の部屋と小数点ジャンプ（右へ×10 ／ 左へ÷10）</text>' +
+
+      /* 上段：かけ算（右へジャンプ） */
+      '<rect x="10" y="30" width="340" height="78" rx="8" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5" />' +
+      '<text x="18" y="47" font-size="11" font-weight="bold" fill="#b91c1c">' +
+      (isBasic ? "×100：右へ2マス飛ぶ（空いた部屋に 0）" : "×100：境界の「.」が右へ2回ジャンプ！") + "</text>" +
+      '<rect x="24" y="68" width="28" height="28" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />' +
+      '<rect x="52" y="68" width="28" height="28" rx="4" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5" />' +
+      '<rect x="80" y="68" width="28" height="28" rx="4" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5" />' +
+      '<text x="38" y="88" text-anchor="middle" font-size="16" font-weight="bold" fill="#0f172a">' + (isBasic ? "3" : "2") + "</text>" +
+      '<text x="66" y="88" text-anchor="middle" font-size="16" font-weight="bold" fill="' + (isBasic ? "#dc2626" : "#0f172a") + '">' + (isBasic ? "0" : "5") + "</text>" +
+      '<text x="94" y="88" text-anchor="middle" font-size="16" font-weight="bold" fill="#dc2626">0</text>' +
+      /* 境界線上の小数点と2回ジャンプ矢印 */
+      '<circle cx="52" cy="96" r="4.5" fill="#94a3b8" />' +
+      '<path d="M 52 66 Q 66 50 80 66" fill="none" stroke="#dc2626" stroke-width="2" />' +
+      '<path d="M 80 66 Q 94 50 108 66" fill="none" stroke="#dc2626" stroke-width="2" />' +
+      '<polygon points="108,66 102,60 109,59" fill="#dc2626" />' +
+      '<circle cx="108" cy="96" r="5" fill="#dc2626" />' +
+      '<text x="128" y="80" font-size="14" font-weight="bold" fill="#0f172a">' + (isBasic ? "3 × 100 ＝ 300" : "2.5 × 100 ＝ 250") + "</text>" +
+      '<text x="128" y="98" font-size="11" font-weight="bold" fill="#7f1d1d">' + (isBasic ? "×10は1つ・×1000は3つ右へ" : "「2.50」ではなく点ごと右へ！") + "</text>" +
+
+      /* 下段：わり算（左へジャンプ） */
+      '<rect x="10" y="116" width="340" height="80" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" />' +
+      '<text x="18" y="133" font-size="11" font-weight="bold" fill="#1d4ed8">' +
+      (isBasic ? "÷100：右はじの「.」から左へ2マス戻る" : "÷100：隠れた「.」が左へ2回ジャンプ！") + "</text>" +
+      '<rect x="24" y="154" width="28" height="28" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />' +
+      '<rect x="52" y="154" width="28" height="28" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />' +
+      '<rect x="80" y="154" width="28" height="28" rx="4" fill="' + (isBasic ? "#f1f5f9" : "#ffffff") + '" stroke="#94a3b8" stroke-width="1.5" />' +
+      '<rect x="108" y="154" width="28" height="28" rx="4" fill="' + (isBasic ? "#f1f5f9" : "#ffffff") + '" stroke="#94a3b8" stroke-width="1.5" />' +
+      (isBasic
+        ? '<text x="38" y="174" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">4</text>' +
+          '<text x="66" y="174" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">0</text>' +
+          '<text x="94" y="174" text-anchor="middle" font-size="15" font-weight="bold" fill="#94a3b8" text-decoration="line-through">0</text>' +
+          '<text x="122" y="174" text-anchor="middle" font-size="15" font-weight="bold" fill="#94a3b8" text-decoration="line-through">0</text>' +
+          '<circle cx="136" cy="182" r="4.5" fill="#94a3b8" />' +
+          '<path d="M 136 152 Q 122 136 108 152" fill="none" stroke="#2563eb" stroke-width="2" />' +
+          '<path d="M 108 152 Q 94 136 80 152" fill="none" stroke="#2563eb" stroke-width="2" />' +
+          '<polygon points="80,152 86,146 79,145" fill="#2563eb" />' +
+          '<circle cx="80" cy="182" r="5" fill="#2563eb" />' +
+          '<text x="152" y="166" font-size="13" font-weight="bold" fill="#0f172a">4000 ÷ 100 ＝ 40</text>' +
+          '<text x="152" y="184" font-size="11" font-weight="bold" fill="#1e3a8a">÷10は1つ・÷1000は3つ左へ</text>'
+        : '<text x="38" y="174" text-anchor="middle" font-size="15" font-weight="bold" fill="#2563eb">0</text>' +
+          '<text x="66" y="174" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">3</text>' +
+          '<text x="94" y="174" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">5</text>' +
+          '<circle cx="108" cy="182" r="4.5" fill="#94a3b8" />' +
+          '<path d="M 108 152 Q 94 136 80 152" fill="none" stroke="#2563eb" stroke-width="2" />' +
+          '<path d="M 80 152 Q 66 136 52 152" fill="none" stroke="#2563eb" stroke-width="2" />' +
+          '<polygon points="52,152 58,146 51,145" fill="#2563eb" />' +
+          '<circle cx="52" cy="182" r="5" fill="#2563eb" />' +
+          '<text x="148" y="166" font-size="13" font-weight="bold" fill="#0f172a">35 ÷ 100 ＝ 0.35</text>' +
+          '<text x="148" y="184" font-size="11" font-weight="bold" fill="#1e3a8a">前に数がなければ「0.」をつける</text>') +
+      "</svg></div>"
+    );
+  }
+
+  /* 王道図解2：k（キロ）＝1000倍の共通定規（Step 2） */
+  function buildConceptStep2Svg() {
+    function drawRulerRow(y, label, color, leftU, midU, rightU, extraNote) {
+      return (
+        '<text x="12" y="' + (y + 5) + '" font-size="12" font-weight="bold" fill="' + color + '">' + label + "</text>" +
+        '<line x1="78" y1="' + y + '" x2="222" y2="' + y + '" stroke="' + color + '" stroke-width="3" />' +
+        /* 左端（大） */
+        '<circle cx="78" cy="' + y + '" r="16" fill="' + color + '" />' +
+        '<text x="78" y="' + (y + 4) + '" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">' + leftU + "</text>" +
+        /* 空き丸2つ */
+        '<circle cx="126" cy="' + y + '" r="7" fill="#ffffff" stroke="' + color + '" stroke-width="2" />' +
+        '<circle cx="174" cy="' + y + '" r="7" fill="#ffffff" stroke="' + color + '" stroke-width="2" />' +
+        /* 右端（小：×1000） */
+        '<circle cx="222" cy="' + y + '" r="16" fill="#fde047" stroke="' + color + '" stroke-width="2.5" />' +
+        '<text x="222" y="' + (y + 4) + '" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">' + rightU + "</text>" +
+        '<text x="248" y="' + (y + 4) + '" font-size="11" font-weight="bold" fill="#334155">' + extraNote + "</text>"
+      );
+    }
+
+    return (
+      '<div class="concept-svg-wrap">' +
+      '<svg class="concept-svg" viewBox="0 0 360 198" role="img" aria-label="kは1000倍の共通定規">' +
+      '<rect x="1" y="1" width="358" height="196" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="2" />' +
+      '<text x="12" y="21" font-size="12" font-weight="bold" fill="#0c4a6e">k（キロ）＝1000倍の共通定規（全部3マス！）</text>' +
+      /* 上部の×1000／÷1000矢印 */
+      '<line x1="96" y1="36" x2="202" y2="36" stroke="#dc2626" stroke-width="2" />' +
+      '<polygon points="204,36 196,32 196,40" fill="#dc2626" />' +
+      '<text x="150" y="33" text-anchor="middle" font-size="10" font-weight="bold" fill="#dc2626">右へ3マス（×1000）</text>' +
+      '<text x="248" y="38" font-size="10" font-weight="bold" fill="#2563eb">左へ戻る＝÷1000</text>' +
+
+      drawRulerRow(66, "重さ①", "#0d9488", "t", "", "kg", "1t ＝ 1000kg") +
+      drawRulerRow(104, "重さ②", "#0f766e", "kg", "", "g", "1kg ＝ 1000g") +
+      drawRulerRow(142, "長さ", "#0284c7", "km", "", "m", "1km ＝ 1000m") +
+      drawRulerRow(178, "かさ", "#db2777", "L", "", "mL", "1L ＝ 1000mL") +
+      "</svg></div>"
+    );
+  }
+
+  /* 王道図解3：1辺の長さつき正方形階段（Step 3：平米・a・ha・km²） */
+  function buildConceptStep3AreaSvg() {
+    return (
+      '<div class="concept-svg-wrap">' +
+      '<svg class="concept-svg" viewBox="0 0 360 304" role="img" aria-label="1辺の長さつき正方形階段">' +
+      '<rect x="1" y="1" width="358" height="302" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="2" />' +
+
+      /* 上半分：なぜ 1m² ＝ 10000cm² なのか（本物の正方形＋赤青の0セット） */
+      '<text x="12" y="21" font-size="12" font-weight="bold" fill="#9a3412">なぜ 1m² ＝ 10000cm²？（右上の「²」＝0が2セット！）</text>' +
+
+      /* 正方形イラスト（たて1m=100cm、よこ1m=100cm） */
+      '<rect x="70" y="34" width="68" height="68" rx="3" fill="#ffedd5" stroke="#ea580c" stroke-width="2.5" />' +
+      /* 方眼の薄い線 */
+      '<line x1="92" y1="34" x2="92" y2="102" stroke="#fdba74" stroke-width="1" />' +
+      '<line x1="115" y1="34" x2="115" y2="102" stroke="#fdba74" stroke-width="1" />' +
+      '<line x1="70" y1="56" x2="138" y2="56" stroke="#fdba74" stroke-width="1" />' +
+      '<line x1="70" y1="79" x2="138" y2="79" stroke="#fdba74" stroke-width="1" />' +
+      '<text x="104" y="73" text-anchor="middle" font-size="14" font-weight="bold" fill="#9a3412">1 m²</text>' +
+      /* たての辺ラベル（赤） */
+      '<text x="64" y="64" text-anchor="end" font-size="11" font-weight="bold" fill="#dc2626">1m</text>' +
+      '<text x="64" y="78" text-anchor="end" font-size="11" font-weight="bold" fill="#dc2626">(100cm)</text>' +
+      /* よこの辺ラベル（青） */
+      '<text x="104" y="116" text-anchor="middle" font-size="11" font-weight="bold" fill="#2563eb">1m (100cm)</text>' +
+
+      /* 右側の式：0の合体を見せる */
+      '<rect x="150" y="34" width="198" height="82" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5" />' +
+      '<text x="160" y="54" font-size="12" font-weight="bold" fill="#0f172a">たて × よこ ＝ 面積</text>' +
+      '<text x="160" y="76" font-size="14" font-weight="bold" fill="#0f172a">' +
+      '1<tspan fill="#dc2626">00</tspan> × 1<tspan fill="#2563eb">00</tspan> ＝ 1<tspan fill="#dc2626">00</tspan><tspan fill="#2563eb">00</tspan></text>' +
+      '<text x="160" y="95" font-size="11" font-weight="bold" fill="#dc2626">0が 2個 ＋ 2個 ＝ 4個！</text>' +
+      '<text x="160" y="110" font-size="11" font-weight="bold" fill="#475569">だから 1m² ＝ 10000cm²（右へ4ケタ）</text>' +
+
+      /* 区切り線 */
+      '<line x1="12" y1="128" x2="348" y2="128" stroke="#fed7aa" stroke-width="1.5" />' +
+
+      /* 下半分：土地面積の正方形階段（1辺×10ごとに、面積×100） */
+      '<text x="12" y="146" font-size="12" font-weight="bold" fill="#9a3412">土地の面積階段（1辺×10 → 面積は 10×10＝100倍！）</text>' +
+
+      /* 段1：1m² */
+      '<rect x="22" y="156" width="18" height="18" rx="2" fill="#ffffff" stroke="#ea580c" stroke-width="2" />' +
+      '<text x="74" y="170" font-size="12" font-weight="bold" fill="#475569">1辺 1m</text>' +
+      '<text x="148" y="170" font-size="14" font-weight="bold" fill="#0f172a">1 m²</text>' +
+      '<text x="218" y="170" font-size="11" font-weight="bold" fill="#64748b">（基準の正方形）</text>' +
+
+      /* 矢印1→2 */
+      '<text x="148" y="187" font-size="10" font-weight="bold" fill="#dc2626">↓ ×100（0が2つ増える）</text>' +
+
+      /* 段2：1a */
+      '<rect x="18" y="192" width="26" height="26" rx="2" fill="#ffedd5" stroke="#ea580c" stroke-width="2" />' +
+      '<text x="74" y="209" font-size="12" font-weight="bold" fill="#475569">1辺 10m</text>' +
+      '<text x="148" y="209" font-size="14" font-weight="bold" fill="#c2410c">1 a</text>' +
+      '<text x="206" y="209" font-size="12" font-weight="bold" fill="#0f172a">＝ 100 m²</text>' +
+
+      /* 矢印2→3 */
+      '<text x="148" y="229" font-size="10" font-weight="bold" fill="#dc2626">↓ ×100（0が2つ増える）</text>' +
+
+      /* 段3：1ha */
+      '<rect x="14" y="234" width="32" height="28" rx="2" fill="#fed7aa" stroke="#c2410c" stroke-width="2" />' +
+      '<text x="74" y="252" font-size="12" font-weight="bold" fill="#475569">1辺 100m</text>' +
+      '<text x="148" y="252" font-size="14" font-weight="bold" fill="#9a3412">1 ha</text>' +
+      '<text x="206" y="252" font-size="12" font-weight="bold" fill="#0f172a">＝ 100 a ＝ 10000m²</text>' +
+
+      /* 段4：1km² */
+      '<rect x="11" y="268" width="38" height="26" rx="2" fill="#fdba74" stroke="#7c2d12" stroke-width="2" />' +
+      '<text x="74" y="286" font-size="12" font-weight="bold" fill="#475569">1辺 1000m</text>' +
+      '<text x="148" y="286" font-size="14" font-weight="bold" fill="#7c2d12">1 km²</text>' +
+      '<text x="206" y="286" font-size="12" font-weight="bold" fill="#0f172a">＝ 100 ha ＝ 10000a</text>' +
+      "</svg></div>"
+    );
+  }
+
+  /* 王道図解4：サイコロ・牛乳パック・水槽の3兄弟図（Step 4：立方と容積） */
+  function buildConceptStep4CubeSvg() {
+    /* 3D風の立方体を描くミニ関数 */
+    function drawCube(x, y, s, topFill, frontFill, sideFill, stroke) {
+      const dx = Math.round(s * 0.42);
+      const dy = Math.round(s * 0.34);
+      const front = '<rect x="' + x + '" y="' + y + '" width="' + s + '" height="' + s + '" fill="' + frontFill + '" stroke="' + stroke + '" stroke-width="1.8" />';
+      const top =
+        '<polygon points="' + x + "," + y + " " + (x + dx) + "," + (y - dy) + " " + (x + s + dx) + "," + (y - dy) + " " + (x + s) + "," + y +
+        '" fill="' + topFill + '" stroke="' + stroke + '" stroke-width="1.8" />';
+      const side =
+        '<polygon points="' + (x + s) + "," + y + " " + (x + s + dx) + "," + (y - dy) + " " + (x + s + dx) + "," + (y + s - dy) + " " + (x + s) + "," + (y + s) +
+        '" fill="' + sideFill + '" stroke="' + stroke + '" stroke-width="1.8" />';
+      return front + top + side;
+    }
+
+    return (
+      '<div class="concept-svg-wrap">' +
+      '<svg class="concept-svg" viewBox="0 0 360 278" role="img" aria-label="サイコロ・牛乳パック・水槽の3兄弟図">' +
+      '<rect x="1" y="1" width="358" height="276" rx="10" fill="#fdf2f8" stroke="#db2777" stroke-width="2" />' +
+      '<text x="12" y="21" font-size="12" font-weight="bold" fill="#9d174d">体積と水のかさ「3兄弟」（右上の「³」＝3回かける！）</text>' +
+
+      /* 1段目：1cmサイコロ */
+      '<rect x="10" y="30" width="340" height="64" rx="8" fill="#ffffff" stroke="#f9a8d4" stroke-width="1.5" />' +
+      drawCube(32, 56, 20, "#fce7f3", "#f472b6", "#db2777", "#9d174d") +
+      '<text x="42" y="88" text-anchor="middle" font-size="10" font-weight="bold" fill="#9d174d">1cm四方</text>' +
+      '<text x="90" y="51" font-size="14" font-weight="bold" fill="#be185d">① 1 cm³ ＝ 1 mL</text>' +
+      '<text x="90" y="69" font-size="11" font-weight="bold" fill="#0f172a">サイコロ1個（1×1×1）と 1mL は同じ！</text>' +
+      '<text x="90" y="85" font-size="11" font-weight="bold" fill="#64748b">数字を変えずにそのまま置きかえるだけ</text>' +
+
+      /* 矢印1→2 */
+      '<text x="180" y="108" text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">↓ 辺が10倍 → 体積は 10×10×10＝1000倍（0が3つ）</text>' +
+
+      /* 2段目：10cmの箱（牛乳パック1L） */
+      '<rect x="10" y="114" width="340" height="68" rx="8" fill="#ffffff" stroke="#f472b6" stroke-width="1.8" />' +
+      drawCube(24, 138, 30, "#fde68a", "#fbbf24", "#d97706", "#92400e") +
+      '<text x="42" y="178" text-anchor="middle" font-size="10" font-weight="bold" fill="#92400e">10cm四方</text>' +
+      '<text x="90" y="136" font-size="14" font-weight="bold" fill="#b45309">② 1 L ＝ 1000 cm³</text>' +
+      '<text x="90" y="155" font-size="11" font-weight="bold" fill="#0f172a">牛乳パック1本 ＝ 10×10×10cmの箱</text>' +
+      '<text x="90" y="172" font-size="11" font-weight="bold" fill="#64748b">L → cm³ は右へ3ケタ ／ cm³ → L は左へ3ケタ</text>' +
+
+      /* 矢印2→3 */
+      '<text x="180" y="196" text-anchor="middle" font-size="11" font-weight="bold" fill="#dc2626">↓ さらに辺が10倍 → 体積はまた 1000倍（0が3つ）</text>' +
+
+      /* 3段目：1mの巨大水槽 */
+      '<rect x="10" y="202" width="340" height="66" rx="8" fill="#ffffff" stroke="#db2777" stroke-width="1.8" />' +
+      drawCube(18, 224, 38, "#bae6fd", "#38bdf8", "#0284c7", "#0369a1") +
+      '<text x="42" y="266" text-anchor="middle" font-size="9.5" font-weight="bold" fill="#0369a1">1m(100cm)</text>' +
+      '<text x="90" y="224" font-size="14" font-weight="bold" fill="#0369a1">③ 1 m³ ＝ 1000 L ＝ 1 kL</text>' +
+      '<text x="90" y="242" font-size="11" font-weight="bold" fill="#0f172a">大型水槽（100×100×100 ＝ 1000000cm³）</text>' +
+      '<text x="90" y="259" font-size="11" font-weight="bold" fill="#be185d">※ 0が 2個×3回＝6個！（m³ → L は右へ3ケタ）</text>' +
+      "</svg></div>"
+    );
+  }
+
+  /* 初級編・問題画面に常時表示するヒントHTML（Step 1〜4） */
+  function renderStepUpAlwaysHintHtml(stepNum) {
+    const n = Number(stepNum);
+    if (n === 1) return buildConceptStep1Svg("basic");
+    if (n === 2) return buildConceptStep2Svg();
+    if (n === 3) return buildConceptStep3AreaSvg();
+    return buildConceptStep4CubeSvg();
+  }
+
+  /* ステップアップ10秒確認カード用（スマホ見切れゼロの王道図解＋短い合言葉） */
   function renderStepUpBridgeHtml(stepNum, tierId) {
     const n = Number(stepNum);
     const tier = tierId || "basic";
 
-    /* Step 1：級ごとの具体例ワープ図（重複した文字を排除） */
     if (n === 1) {
-      let cardsHtml = "";
-      if (tier === "basic") {
-        cardsHtml =
-          buildExampleCard({
-            kind: "mul",
-            tag: "かけ算 → 右へ動かす（大きくなる）",
-            eq: "3 × 100 ＝ 300",
-            fromTokens: ["3", "."],
-            arrowText: "右へ 2ケタ",
-            toTokens: ["3", "+0", "+0"],
-            note: "空いた2マスに「0」が入る"
-          }) +
-          buildExampleCard({
-            kind: "div",
-            tag: "わり算 → 左へ動かす（小さくなる）",
-            eq: "4000 ÷ 100 ＝ 40",
-            fromTokens: ["4", "0", "-0", "-0", "."],
-            arrowText: "左へ 2ケタ",
-            toTokens: ["4", "0"],
-            note: "右はじの「.」から左へ2マス戻る"
-          });
-      } else if (tier === "standard") {
-        cardsHtml =
-          buildExampleCard({
-            kind: "mul",
-            tag: "小数の ×100 → 小数点が右へ2回ジャンプ",
-            eq: "2.5 × 100 ＝ 250",
-            fromTokens: ["2", ".", "5"],
-            arrowText: "右へ 2ケタ",
-            toTokens: ["2", "5", "+0"],
-            note: "「2.50」ではなく「.」ごと右へ飛ぶ！"
-          }) +
-          buildExampleCard({
-            kind: "div",
-            tag: "整数の ÷100 → 隠れた「.」が左へ2回ジャンプ",
-            eq: "35 ÷ 100 ＝ 0.35",
-            fromTokens: ["3", "5", "."],
-            arrowText: "左へ 2ケタ",
-            toTokens: ["+0", ".", "3", "5"],
-            note: "前に数字がなくなったら「0.」をつける"
-          });
-      } else {
-        cardsHtml =
-          buildExampleCard({
-            kind: "mul",
-            tag: "0をまたぐ ×1000 → 右へ3回ジャンプ",
-            eq: "0.04 × 1000 ＝ 40",
-            fromTokens: ["0", ".", "0", "4"],
-            arrowText: "右へ 3ケタ",
-            toTokens: ["4", "+0"],
-            note: "先頭の「0」は消して、空いた1マスに0を入れる"
-          }) +
-          buildExampleCard({
-            kind: "div",
-            tag: "0を補う ÷1000 → 左へ3回ジャンプ",
-            eq: "5 ÷ 1000 ＝ 0.005",
-            fromTokens: ["5", "."],
-            arrowText: "左へ 3ケタ",
-            toTokens: ["+0", ".", "+0", "+0", "5"],
-            note: "足りないマスは「0」で埋める"
-          });
-      }
-
       return (
-        '<div class="example-pair-grid">' + cardsHtml + "</div>" +
+        buildConceptStep1Svg(tier) +
         '<p class="briefing-oneliner">合言葉：右へ1マス＝×10 ／ 左へ1マス＝÷10。この動きだけで次の Step 2〜4 も全部解けるよ！</p>'
       );
     }
-
-    /* Step 2：1次元（具体例2つ＋10倍ドット目盛り） */
     if (n === 2) {
-      const exHtml =
-        tier === "basic"
-          ? buildExampleCard({
-              kind: "mul",
-              tag: "k（キロ）＝ 1000倍（右へ3マス）",
-              eq: "3 kg ＝ 3000 g",
-              fromTokens: ["3", "."],
-              arrowText: "右へ 3ケタ",
-              toTokens: ["3", "+0", "+0", "+0"],
-              unitSuffix: "g",
-              note: "km→m、t→kg、L→mL も全部右へ3マス！"
-            }) +
-            buildExampleCard({
-              kind: "div",
-              tag: "小さい単位 → 大きい単位（左へ3マス）",
-              eq: "5000 m ＝ 5 km",
-              fromTokens: ["5", "-0", "-0", "-0", "."],
-              arrowText: "左へ 3ケタ",
-              toTokens: ["5"],
-              unitSuffix: "km",
-              note: "左へ戻るときは ÷1000（3ケタ左）"
-            })
-          : buildExampleCard({
-              kind: "mul",
-              tag: "ドットを数えて右へジャンプ",
-              eq: "2.5 L ＝ 2500 mL",
-              fromTokens: ["2", ".", "5"],
-              arrowText: "右へ 3ケタ",
-              toTokens: ["2", "5", "+0", "+0"],
-              unitSuffix: "mL",
-              note: "1L ＝ 10dL ＝ 1000mL（1dL＝100mL に注意）"
-            }) +
-            buildExampleCard({
-              kind: "div",
-              tag: "ドットを数えて左へジャンプ",
-              eq: "75 cm ＝ 0.75 m",
-              fromTokens: ["7", "5", "."],
-              arrowText: "左へ 2ケタ",
-              toTokens: ["+0", ".", "7", "5"],
-              unitSuffix: "m",
-              note: "m と cm は2マス（×100／÷100）"
-            });
-
       return (
-        '<div class="example-pair-grid">' + exHtml + "</div>" +
-        buildDotTrackSvg("weight", "kg", "g") +
-        buildDotTrackSvg("length", "km", "m") +
-        '<p class="briefing-oneliner">合言葉：空き丸（○）も1マスとして数えるだけ！</p>'
+        buildConceptStep2Svg() +
+        (tier === "basic"
+          ? '<p class="briefing-oneliner">初級はぜんぶ3マス（×1000・÷1000）！まずは図を見ながらリズムをつかもう。</p>'
+          : buildDotTrackSvg("length", "m", "cm") +
+            '<p class="briefing-oneliner">1m＝100cm（2マス）、1L＝10dL（1マス）、1dL＝100mL（2マス）も空き丸で数えよう！</p>')
       );
     }
-
-    /* Step 3：2次元・面積（正方形の理屈図＋具体例＋ドット目盛り） */
     if (n === 3) {
-      const exHtml =
-        buildExampleCard({
-          kind: "mul",
-          tag: "1m² ＝ 100cm × 100cm（0が4つ！）",
-          eq: "2 m² ＝ 20000 cm²",
-          fromTokens: ["2", "."],
-          arrowText: "右へ 4ケタ",
-          toTokens: ["2", "+0", "+0", "+0", "+0"],
-          unitSuffix: "cm²",
-          note: "たて×よこで 0 が2個＋2個＝4個になる"
-        }) +
-        buildExampleCard({
-          kind: "mul",
-          tag: "土地の面積は 100倍（2マス）ずつ",
-          eq: "3 ha ＝ 300 a",
-          fromTokens: ["3", "."],
-          arrowText: "右へ 2ケタ",
-          toTokens: ["3", "+0", "+0"],
-          unitSuffix: "a",
-          note: "km² → ha → a → m² は2マスずつ進む"
-        });
-
       return (
-        buildStep3AreaConceptSvg() +
-        '<div class="example-pair-grid">' + exHtml + "</div>" +
-        buildDotTrackSvg("area", "ha", "m²")
+        buildConceptStep3AreaSvg() +
+        '<p class="briefing-oneliner">合言葉：右上の「²」は2回かける印！ 1m²は0が4つ、a・ha・km²は0が2つずつ増えるよ。</p>'
       );
     }
-
-    /* Step 4：3次元・体積と容積（2つの架け橋図＋具体例＋ドット目盛り） */
-    const exHtml4 =
-      buildExampleCard({
-        kind: "mul",
-        tag: "架け橋①：1cm³ ＝ 1mL（同じ大きさ）",
-        eq: "250 mL ＝ 250 cm³",
-        fromTokens: ["2", "5", "0"],
-        arrowText: "そのまま",
-        toTokens: ["2", "5", "0"],
-        unitSuffix: "cm³",
-        note: "数字は変えずにそのまま置きかえるだけ！"
-      }) +
-      buildExampleCard({
-        kind: "mul",
-        tag: "架け橋②：1L ＝ 1000cm³（右へ3マス）",
-        eq: "1.5 L ＝ 1500 cm³",
-        fromTokens: ["1", ".", "5"],
-        arrowText: "右へ 3ケタ",
-        toTokens: ["1", "5", "+0", "+0"],
-        unitSuffix: "cm³",
-        note: "1m³ ＝ 1000L ＝ 1kL も同じ3マス移動"
-      });
-
     return (
-      buildStep4CubeBridgeSvg() +
-      '<div class="example-pair-grid">' + exHtml4 + "</div>" +
-      buildDotTrackSvg("volume_cubic", "L", "cm³")
+      buildConceptStep4CubeSvg() +
+      '<p class="briefing-oneliner">合言葉：サイコロ（1cm³＝1mL）と牛乳パック（1000cm³＝1L）を図でイメージして解こう！</p>'
     );
   }
 
   /* ----------------------------------------------------------------------
-     単元別SVG図解（正方形・立方体・10倍ドット・時計・速さ・縮尺）
+     10倍ドット目盛り・時計・速さ・縮尺SVG（解説＆計算表ポスター用）
      ---------------------------------------------------------------------- */
-  function buildStep1DecimalSvg(explain) {
-    const isMul = !explain || explain.op !== "div";
-    const shiftAbs = explain && typeof explain.shiftSteps === "number" ? Math.abs(explain.shiftSteps) : 2;
-    const factorStr = explain && explain.factor ? global.UnitData.fmtNum(explain.factor) : "100";
-    const headline = explain && explain.factor
-      ? (isMul ? "×" + factorStr + " → 小数点を「右へ " + shiftAbs + " ケタ」ジャンプ！" : "÷" + factorStr + " → 小数点を「左へ " + shiftAbs + " ケタ」ジャンプ！")
-      : "小数点ジャンプのルール";
-
-    return (
-      '<div class="dot-jump-svg-wrap">' +
-      '<svg class="dot-jump-svg" width="640" height="120" viewBox="0 0 640 120">' +
-      '<rect x="2" y="2" width="636" height="116" rx="12" fill="#f0f9ff" stroke="#1976d2" stroke-width="2" />' +
-      '<text x="20" y="30" font-size="15" font-weight="bold" fill="#0d47a1">' + esc(headline) + "</text>" +
-      '<rect x="20" y="46" width="286" height="54" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2" />' +
-      '<text x="163" y="78" text-anchor="middle" font-size="14" font-weight="bold" fill="#b91c1c">×10・×100・×1000 → 右へ 1・2・3ケタ</text>' +
-      '<rect x="334" y="46" width="286" height="54" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />' +
-      '<text x="477" y="78" text-anchor="middle" font-size="14" font-weight="bold" fill="#1d4ed8">÷10・÷100・÷1000 → 左へ 1・2・3ケタ</text>' +
-      "</svg></div>"
-    );
-  }
-
-  function buildStep3AreaConceptSvg() {
-    return (
-      '<div class="dot-jump-svg-wrap">' +
-      '<svg class="dot-jump-svg" width="640" height="156" viewBox="0 0 640 156">' +
-      '<rect x="2" y="2" width="636" height="152" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="2" />' +
-      '<text x="18" y="26" font-size="14" font-weight="bold" fill="#9a3412">正方形で納得！ 1辺が10倍になると面積は「10×10＝100倍」</text>' +
-      '<rect x="24" y="42" width="110" height="80" rx="6" fill="#ffffff" stroke="#ea580c" stroke-width="2.5" />' +
-      '<text x="79" y="68" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">1 m²</text>' +
-      '<text x="79" y="90" text-anchor="middle" font-size="11" fill="#475569">100cm×100cm</text>' +
-      '<text x="79" y="110" text-anchor="middle" font-size="12" font-weight="bold" fill="#dc2626">＝10000cm²</text>' +
-      '<text x="154" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#ea580c">×100</text>' +
-      '<rect x="174" y="42" width="122" height="80" rx="6" fill="#ffedd5" stroke="#ea580c" stroke-width="2.5" />' +
-      '<text x="235" y="68" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">1 a</text>' +
-      '<text x="235" y="90" text-anchor="middle" font-size="11" fill="#9a3412">10m × 10m</text>' +
-      '<text x="235" y="110" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a3412">＝100 m²</text>' +
-      '<text x="316" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#ea580c">×100</text>' +
-      '<rect x="336" y="42" width="132" height="80" rx="6" fill="#fed7aa" stroke="#c2410c" stroke-width="2.5" />' +
-      '<text x="402" y="68" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">1 ha</text>' +
-      '<text x="402" y="90" text-anchor="middle" font-size="11" fill="#9a3412">100m × 100m</text>' +
-      '<text x="402" y="110" text-anchor="middle" font-size="12" font-weight="bold" fill="#9a3412">＝100a＝10000m²</text>' +
-      '<text x="488" y="86" text-anchor="middle" font-size="12" font-weight="bold" fill="#ea580c">×100</text>' +
-      '<rect x="508" y="42" width="112" height="80" rx="6" fill="#fdba74" stroke="#9a3412" stroke-width="2.5" />' +
-      '<text x="564" y="68" text-anchor="middle" font-size="15" font-weight="bold" fill="#0f172a">1 km²</text>' +
-      '<text x="564" y="90" text-anchor="middle" font-size="11" fill="#7c2d12">1000m×1000m</text>' +
-      '<text x="564" y="110" text-anchor="middle" font-size="12" font-weight="bold" fill="#7c2d12">＝100 ha</text>' +
-      '<text x="18" y="142" font-size="12" font-weight="bold" fill="#9a3412">たての0とよこの0を両方かけるから、1m²＝10000cm²（0が4つ）になる！</text>' +
-      "</svg></div>"
-    );
-  }
-
-  function buildStep4CubeBridgeSvg() {
-    return (
-      '<div class="dot-jump-svg-wrap">' +
-      '<svg class="dot-jump-svg" width="640" height="156" viewBox="0 0 640 156">' +
-      '<rect x="2" y="2" width="636" height="152" rx="12" fill="#fdf2f8" stroke="#db2777" stroke-width="2" />' +
-      '<text x="18" y="26" font-size="14" font-weight="bold" fill="#9d174d">体積と水のかさをつなぐ「2つの架け橋」</text>' +
-      '<rect x="20" y="42" width="184" height="80" rx="8" fill="#ffffff" stroke="#db2777" stroke-width="2.5" />' +
-      '<text x="112" y="66" text-anchor="middle" font-size="15" font-weight="bold" fill="#be185d">架け橋①：1cm³＝1mL</text>' +
-      '<text x="112" y="90" text-anchor="middle" font-size="12" fill="#334155">1cm×1cm×1cm サイコロ</text>' +
-      '<text x="112" y="110" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">数字そのまま同じ！</text>' +
-      '<rect x="222" y="42" width="196" height="80" rx="8" fill="#fce7f3" stroke="#db2777" stroke-width="2.5" />' +
-      '<text x="320" y="66" text-anchor="middle" font-size="15" font-weight="bold" fill="#9d174d">架け橋②：1000cm³＝1L</text>' +
-      '<text x="320" y="90" text-anchor="middle" font-size="12" fill="#831843">10×10×10cm 立方体</text>' +
-      '<text x="320" y="110" text-anchor="middle" font-size="12" font-weight="bold" fill="#0f172a">牛乳パック1Lと同じ</text>' +
-      '<rect x="436" y="42" width="184" height="80" rx="8" fill="#fbcfe8" stroke="#9d174d" stroke-width="2.5" />' +
-      '<text x="528" y="66" text-anchor="middle" font-size="15" font-weight="bold" fill="#831843">1m³ ＝ 1000L ＝ 1kL</text>' +
-      '<text x="528" y="90" text-anchor="middle" font-size="12" fill="#831843">100×100×100cm³</text>' +
-      '<text x="528" y="110" text-anchor="middle" font-size="12" font-weight="bold" fill="#831843">＝100万cm³（0が6つ）</text>' +
-      '<text x="18" y="142" font-size="12" font-weight="bold" fill="#9d174d">※ 1dL ＝ 100mL ＝ 100cm³ も架け橋①からすぐわかる！</text>' +
-      "</svg></div>"
-    );
-  }
-
   function buildDotTrackSvg(posterKey, fromUnit, toUnit) {
     const cfg = POSTER_DOMAINS[posterKey];
     if (!cfg || !cfg.dots) return "";
@@ -625,7 +601,7 @@
 
   function buildDiagramSvg(diagramType, explain, domain) {
     const ex = explain || {};
-    if (diagramType === "step1_decimal") return buildStep1DecimalSvg(ex);
+    if (diagramType === "step1_decimal") return buildConceptStep1Svg("standard");
     if (diagramType === "clock") return buildClockDiagramSvg(ex);
     if (diagramType === "speed_36") return buildSpeedOrScaleSvg(false);
     if (diagramType === "scale_map") return buildSpeedOrScaleSvg(true);
@@ -633,6 +609,12 @@
     const key = resolvePosterKey(domain, diagramType);
     if (key === "time") return buildClockDiagramSvg(ex);
     if (key === "speed_scale") return buildSpeedOrScaleSvg(false);
+    if (key === "area") {
+      return buildConceptStep3AreaSvg() + buildDotTrackSvg("area", ex.fromUnit, ex.toUnit);
+    }
+    if (diagramType === "cube_liter") {
+      return buildConceptStep4CubeSvg() + buildDotTrackSvg("volume_cubic", ex.fromUnit, ex.toUnit);
+    }
     return buildDotTrackSvg(key, ex.fromUnit, ex.toUnit);
   }
 
@@ -699,8 +681,8 @@
     const id = Number(levelId);
     if (id === 1) return renderMatrixCardHtml("length") + renderMatrixCardHtml("volume_cubic");
     if (id === 2) return renderMatrixCardHtml("weight") + renderMatrixCardHtml("time");
-    if (id === 3) return buildStep3AreaConceptSvg() + renderMatrixCardHtml("area");
-    if (id === 4) return buildStep4CubeBridgeSvg() + renderMatrixCardHtml("volume_cubic");
+    if (id === 3) return buildConceptStep3AreaSvg() + renderMatrixCardHtml("area");
+    if (id === 4) return buildConceptStep4CubeSvg() + renderMatrixCardHtml("volume_cubic");
     if (id === 5) return renderMatrixCardHtml("time") + renderMatrixCardHtml("speed_scale");
     return renderMatrixCardHtml("speed_scale") + renderMatrixCardHtml("area");
   }
@@ -840,7 +822,7 @@
     }
 
     html += '<div class="explain-section-block">';
-    html += '<h5 class="explain-step-title">1. 図で見る（右へ×10 ／ 左へ÷10）</h5>';
+    html += '<h5 class="explain-step-title">1. 図で見る（理屈とマス数）</h5>';
     html += buildDiagramSvg(ex.diagramType, ex, q.domain);
     html += "</div>";
 
@@ -894,7 +876,7 @@
         statusBadge.textContent = "トロッコ落下アウト（2ミス）";
         statusBadge.classList.add("is-fail");
       } else if (isStepUpDone) {
-        statusBadge.textContent = "ステップアップ全4ステップ完走！";
+        statusBadge.textContent = "ステップアップ完走！";
         statusBadge.classList.add("is-clear");
       } else if (isPassed) {
         statusBadge.textContent = session.mode === "basic" ? "基礎90点以上 合格！" : "クリア達成！";
@@ -907,7 +889,7 @@
 
     if (scoreTitle) {
       scoreTitle.textContent = isStepUpDone
-        ? "全" + session.totalCount + "問 完走クリア！"
+        ? "全" + session.totalCount + "問 クリア！"
         : scorePct + "点（" + session.correctCount + "問 ／ 全" + session.totalCount + "問）";
     }
     if (metaText) {
@@ -1035,6 +1017,7 @@
     diagnoseMistake: diagnoseMistake,
     buildDiagramSvg: buildDiagramSvg,
     buildDecimalWarpHtml: buildDecimalWarpHtml,
+    renderStepUpAlwaysHintHtml: renderStepUpAlwaysHintHtml,
     renderStepUpBridgeHtml: renderStepUpBridgeHtml,
     renderMatrixCardHtml: renderMatrixCardHtml,
     renderBriefingTableHtml: renderBriefingTableHtml,
