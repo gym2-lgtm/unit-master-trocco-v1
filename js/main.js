@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/main.js
    トロッコアドベンチャー：単位マスター
-   メインアプリケーション統括コントローラ（v7：初級全解放＆常時図解ヒント版）
+   メインアプリケーション統括コントローラ（v8：今日のレッスン便対応版）
    ========================================================================== */
 
 (function (global) {
@@ -66,7 +66,7 @@
     el.textContent = String(msg || "");
     el.hidden = false;
     if (toastTimerId) global.clearTimeout(toastTimerId);
-    toastTimerId = global.setTimeout(function () { el.hidden = true; }, 2600);
+    toastTimerId = global.setTimeout(function () { el.hidden = true; }, 2800);
   }
 
   /* 画面切替：プレイ中＆改造スタジオはフル画面化＋3Dモード自動切替 */
@@ -119,6 +119,7 @@
     const rubyShort = document.getElementById("topbar-ruby-short");
     const rubyRes = document.getElementById("result-ruby-label");
     const muteBtn = document.getElementById("btn-topbar-mute");
+    const mailDot = document.getElementById("topbar-mail-dot");
 
     if (nameEl) nameEl.textContent = m.name;
     if (coinEl) coinEl.textContent = String(m.coins || 0);
@@ -133,6 +134,148 @@
       const sp = muteBtn.querySelector(".mute-text");
       if (sp) sp.textContent = st.muted ? "消音" : "音ON";
     }
+
+    if (mailDot && global.UnitStore.getLessonMail) {
+      const mail = global.UnitStore.getLessonMail(m);
+      const showUnread = Boolean(mail && !mail.opened && !mail.allDone);
+      mailDot.hidden = !showUnread;
+      mailDot.textContent = "1";
+    }
+  }
+
+  /* ----------------------------------------------------------------------
+     今日のレッスン便（受信バナー・モーダル描画・直行起動・自動完了通知）
+     ---------------------------------------------------------------------- */
+  function renderLessonMailBanner(member) {
+    const banner = document.getElementById("btn-home-lesson-mail");
+    if (!banner || !global.UnitStore.getLessonMail) return;
+
+    const mail = global.UnitStore.getLessonMail(member);
+    if (!mail) {
+      banner.hidden = true;
+      return;
+    }
+    banner.hidden = false;
+    banner.classList.toggle("is-completed", Boolean(mail.allDone));
+
+    const badgeEl = document.getElementById("home-mail-badge");
+    const subjEl = document.getElementById("home-mail-subject");
+    const prevEl = document.getElementById("home-mail-preview");
+
+    const doneCount = (mail.tasks || []).filter(function (t) { return t.done; }).length;
+    const totalCount = (mail.tasks || []).length;
+    const remainCount = Math.max(0, totalCount - doneCount);
+
+    if (badgeEl) {
+      badgeEl.classList.remove("is-unread", "is-progress", "is-done");
+      if (mail.allDone) {
+        badgeEl.classList.add("is-done");
+        badgeEl.textContent = "完了";
+      } else if (!mail.opened) {
+        badgeEl.classList.add("is-unread");
+        badgeEl.textContent = "未読 1";
+      } else {
+        badgeEl.classList.add("is-progress");
+        badgeEl.textContent = "残り " + remainCount;
+      }
+    }
+
+    if (subjEl) subjEl.textContent = mail.subject;
+    if (prevEl) {
+      prevEl.textContent = mail.allDone
+        ? "今日の2メニューをクリア！完了スタンプ獲得済み"
+        : mail.analysis;
+    }
+  }
+
+  function executeMailTaskAction(action) {
+    if (!action) return;
+    const modal = document.getElementById("modal-lesson-mail");
+    if (modal) modal.hidden = true;
+
+    if (action.type === "retry_box") {
+      startRetryBox();
+    } else if (action.type === "stepup") {
+      startStepUpCourse(action.tierId || "basic", action.stepNum || 1, true);
+    } else if (action.type === "basic" || action.type === "trocco") {
+      launchLevelWithBriefing(action.type, Number(action.levelId) || 1, false);
+    } else if (action.type === "balance_test") {
+      startBalanceTest({
+        count: action.count || 10,
+        domain: action.domain || "auto",
+        difficulty: action.difficulty || "standard"
+      });
+    } else if (action.type === "challenge") {
+      startChallengeStage(action.category || "random");
+    }
+  }
+
+  function openLessonMailModal() {
+    if (global.TroccoAudio) global.TroccoAudio.playClick();
+    const mail = global.UnitStore.markLessonMailOpened();
+    const modal = document.getElementById("modal-lesson-mail");
+    if (!modal || !mail) return;
+
+    const subjEl = document.getElementById("mail-modal-subject");
+    const stampEl = document.getElementById("mail-done-stamp");
+    const analysisEl = document.getElementById("mail-modal-analysis");
+    const listEl = document.getElementById("mail-task-list");
+    const bonusEl = document.getElementById("mail-bonus-note");
+
+    if (subjEl) subjEl.textContent = mail.subject;
+    if (stampEl) stampEl.hidden = !mail.allDone;
+    if (analysisEl) analysisEl.textContent = mail.analysis;
+    if (bonusEl) {
+      bonusEl.textContent = mail.allDone
+        ? "完了スタンプ獲得済み（+20コイン受け取り済み）"
+        : "2つともクリアで完了スタンプ＆+20コイン";
+    }
+
+    if (listEl) {
+      listEl.innerHTML = (mail.tasks || [])
+        .map(function (t, idx) {
+          return (
+            '<div class="mail-task-row ' + (t.done ? "is-done" : "") + '">' +
+            '<div class="mail-task-info">' +
+            '<span class="mail-task-role">' + esc(t.role) + "</span>" +
+            '<span class="mail-task-title">' + esc(t.title) + "</span>" +
+            '<span class="mail-task-sub">' + esc(t.sub) + "</span>" +
+            "</div>" +
+            (t.done
+              ? '<span class="mail-task-done-badge">済</span>'
+              : '<button type="button" class="mail-task-go" data-mail-task-idx="' + idx + '">はじめる</button>') +
+            "</div>"
+          );
+        })
+        .join("");
+
+      listEl.onclick = function (ev) {
+        const btn = ev.target.closest("button[data-mail-task-idx]");
+        if (!btn) return;
+        const idx = Number(btn.getAttribute("data-mail-task-idx"));
+        const target = mail.tasks && mail.tasks[idx];
+        if (target && target.action) {
+          executeMailTaskAction(target.action);
+        }
+      };
+    }
+
+    modal.hidden = false;
+    updateTopbarUI();
+    renderLessonMailBanner(global.UnitStore.getActiveMember());
+  }
+
+  function notifyLessonMailEvent(eventInfo) {
+    if (!global.UnitStore.checkLessonMailCompletion) return null;
+    const res = global.UnitStore.checkLessonMailCompletion(eventInfo);
+    if (res && res.taskCompleted) {
+      if (res.allCompleted && global.TroccoAudio) {
+        global.TroccoAudio.playClearFanfare();
+      }
+      updateTopbarUI();
+      showToast(res.message);
+    }
+    return res;
   }
 
   /* ----------------------------------------------------------------------
@@ -183,7 +326,6 @@
             const done = Boolean(prog.completedSteps && prog.completedSteps[sNum - 1]);
             const isCur = !prog.cleared && prog.currentStep === sNum;
             const cls = done ? "is-done" : isCur ? "is-current" : "";
-            /* 初級はStep 1〜4を最初からすべて解放して自由選択可能にする */
             const clickable = isBasicTier || prog.cleared || done || sNum === 1;
             return (
               '<button type="button" class="step-chip ' + cls + '" data-su-tier="' + tier.id + '" data-su-step="' + sNum + '" ' +
@@ -216,19 +358,19 @@
     wrap.onclick = function (ev) {
       const launchBtn = ev.target.closest("[data-su-launch]");
       if (launchBtn) {
-        startStepUpCourse(launchBtn.getAttribute("data-su-launch"), null);
+        startStepUpCourse(launchBtn.getAttribute("data-su-launch"), null, false);
         return;
       }
       const restartBtn = ev.target.closest("[data-su-restart]");
       if (restartBtn) {
         const tid = restartBtn.getAttribute("data-su-restart");
         global.UnitStore.resetStepUpPosition(tid, 1);
-        startStepUpCourse(tid, 1);
+        startStepUpCourse(tid, 1, false);
         return;
       }
       const chipBtn = ev.target.closest("button[data-su-step]");
       if (chipBtn && !chipBtn.disabled) {
-        startStepUpCourse(chipBtn.getAttribute("data-su-tier"), Number(chipBtn.getAttribute("data-su-step")));
+        startStepUpCourse(chipBtn.getAttribute("data-su-tier"), Number(chipBtn.getAttribute("data-su-step")), false);
       }
     };
   }
@@ -237,6 +379,7 @@
     const st = global.UnitStore.getStore();
     const m = global.UnitStore.getActiveMember();
     updateTopbarUI();
+    renderLessonMailBanner(m);
 
     renderStepUpCards(m);
 
@@ -392,7 +535,7 @@
   /* ----------------------------------------------------------------------
      ステップアップクラス（10秒図解カード＋初級常時ヒント＋類題再チャレンジ）
      ---------------------------------------------------------------------- */
-  function startStepUpCourse(tierId, forcedStepNum) {
+  function startStepUpCourse(tierId, forcedStepNum, keepIfSameStep) {
     if (global.TroccoAudio) {
       global.TroccoAudio.unlock();
       global.TroccoAudio.playClick();
@@ -402,7 +545,14 @@
     const tierDef = global.StepUpData.getTierById(tierId);
 
     let startStep = forcedStepNum || prog.currentStep || 1;
-    let startSlot = forcedStepNum ? 0 : prog.currentIndexInStep || 0;
+    let startSlot = 0;
+
+    if (!forcedStepNum) {
+      startSlot = prog.currentIndexInStep || 0;
+    } else if (keepIfSameStep && !prog.cleared && Number(prog.currentStep) === Number(forcedStepNum)) {
+      startSlot = prog.currentIndexInStep || 0;
+    }
+
     if (prog.cleared && !forcedStepNum) {
       startStep = 1;
       startSlot = 0;
@@ -420,7 +570,7 @@
       retryCount: 0
     };
 
-    lastLaunchAction = function () { startStepUpCourse(tierId, forcedStepNum || 1); };
+    lastLaunchAction = function () { startStepUpCourse(tierId, forcedStepNum || 1, false); };
     showStepUpBridgeCard(stepUpRun.stepNum, startSlot === 0 ? "start" : "resume");
   }
 
@@ -453,7 +603,6 @@
     showScreen("screen-briefing");
   }
 
-  /* 初級編の常時図解ヒントボックスを描画（開閉トグルつき） */
   function renderBasicAlwaysHintBox(stepNum) {
     const hintBox = document.getElementById("input-hint-box");
     if (!hintBox || !global.UnitExplainer) return;
@@ -494,7 +643,13 @@
     stepUpRun.slotIndex += 1;
 
     if (stepUpRun.slotIndex >= global.StepUpData.QUESTIONS_PER_STEP) {
-      global.UnitStore.markStepUpStepCleared(stepUpRun.tierId, stepUpRun.stepNum);
+      const clearedStepNum = stepUpRun.stepNum;
+      global.UnitStore.markStepUpStepCleared(stepUpRun.tierId, clearedStepNum);
+      const mailRes = notifyLessonMailEvent({
+        type: "stepup",
+        tierId: stepUpRun.tierId,
+        stepNum: clearedStepNum
+      });
       if (global.TroccoAudio) global.TroccoAudio.playUnlock();
 
       if (stepUpRun.stepNum < 4) {
@@ -506,6 +661,10 @@
       } else {
         inputSessionActive = false;
         const reward = global.UnitStore.recordStepUpCourseClear(stepUpRun.tierId);
+        if (mailRes && mailRes.taskCompleted && mailRes.message) {
+          reward.notes.push(mailRes.message);
+          reward.coinsGained += mailRes.bonusCoins || 0;
+        }
         const total = stepUpRun.records.length;
         activeSession = {
           mode: "stepup",
@@ -529,7 +688,7 @@
           notes: reward.notes
         }, {
           onGoNext: function (nextMode, nextTierId) {
-            if (nextMode === "stepup") startStepUpCourse(nextTierId, 1);
+            if (nextMode === "stepup") startStepUpCourse(nextTierId, 1, false);
           }
         });
         bindResultShareButton();
@@ -801,15 +960,18 @@
   /* ----------------------------------------------------------------------
      自力入力ワーク画面（ステップアップ・実力テスト・やり直しBOX・最難関）
      ---------------------------------------------------------------------- */
-  function startBalanceTest() {
+  function startBalanceTest(overrideOpts) {
     if (global.TroccoAudio) { global.TroccoAudio.unlock(); global.TroccoAudio.playClick(); }
-    const count = Number(document.getElementById("test-count-select").value) || 10;
-    const domain = document.getElementById("test-domain-select").value || "auto";
-    const diff = document.getElementById("test-diff-select").value || "standard";
+    const count = (overrideOpts && overrideOpts.count) || Number(document.getElementById("test-count-select").value) || 10;
+    const domain = (overrideOpts && overrideOpts.domain) || document.getElementById("test-domain-select").value || "auto";
+    const diff = (overrideOpts && overrideOpts.difficulty) || document.getElementById("test-diff-select").value || "standard";
     const m = global.UnitStore.getActiveMember();
 
-    lastLaunchAction = startBalanceTest;
+    lastLaunchAction = function () {
+      startBalanceTest({ count: count, domain: domain, difficulty: diff });
+    };
     activeSession = global.UnitQuiz.createBalanceTestSession({ count: count, domain: domain, difficulty: diff }, m);
+    activeSession.testDomain = domain;
     openInputWorkspace("balance_test", activeSession.questions[0]);
   }
 
@@ -878,7 +1040,6 @@
       progBadge.textContent = "Step " + stepUpRun.stepNum + "（" + (stepUpRun.slotIndex + 1) + "/5）";
       extraEl.textContent = q.isSimilarRetry ? "類題チャレンジ中" : "";
 
-      /* 初級編は王道の図解ヒントを常時表示（補助輪つき反復） */
       if (stepUpRun.tierId === "basic") {
         renderBasicAlwaysHintBox(stepUpRun.stepNum);
       }
@@ -1064,7 +1225,6 @@
         const dockEl = document.getElementById("input-dock");
         if (dockEl) dockEl.hidden = true;
 
-        /* 解説カード表示中は重複しないよう常時ヒントを一時非表示にする */
         const hintBox = document.getElementById("input-hint-box");
         if (hintBox) hintBox.hidden = true;
 
@@ -1102,6 +1262,10 @@
         document.getElementById("input-dock").hidden = true;
         if (global.TroccoAudio) global.TroccoAudio.playCorrect(3);
         const recInfo = global.UnitStore.recordChallengeResult(q.challengeCategory, true, usedHint);
+        const mailRes = notifyLessonMailEvent({ type: "challenge" });
+        if (mailRes && mailRes.taskCompleted && mailRes.message) {
+          recInfo.notes.push(mailRes.message);
+        }
         updateTopbarUI();
 
         fbBox.hidden = false;
@@ -1136,6 +1300,7 @@
           inputAwaitingAction = true;
           document.getElementById("input-dock").hidden = true;
           global.UnitStore.recordChallengeResult(q.challengeCategory, false, true);
+          notifyLessonMailEvent({ type: "challenge" });
           fbBox.hidden = false;
           fbBox.className = "input-inline-feedback is-ng";
           fbBox.innerHTML =
@@ -1236,6 +1401,22 @@
     }
 
     const finishInfo = global.UnitStore.recordSessionFinish(activeSession);
+
+    /* 今日のレッスン便の該当メニューを自動完了チェック */
+    let mailRes = null;
+    if (activeSession.mode === "basic" || activeSession.mode === "trocco") {
+      mailRes = notifyLessonMailEvent({ type: activeSession.mode, levelId: activeSession.levelId });
+    } else if (activeSession.mode === "balance_test") {
+      mailRes = notifyLessonMailEvent({ type: "balance_test", domain: activeSession.testDomain || "auto" });
+    } else if (activeSession.mode === "retry_box") {
+      mailRes = notifyLessonMailEvent({ type: "retry_box" });
+    }
+
+    if (mailRes && mailRes.taskCompleted) {
+      finishInfo.coinsGained += mailRes.bonusCoins || 0;
+      if (mailRes.message) finishInfo.notes.push(mailRes.message);
+    }
+
     if (finishInfo.newlyUnlockedLabel && global.TroccoAudio) {
       global.TroccoAudio.playUnlock();
     } else if (!activeSession.fellOut && finishInfo.scorePct >= 80 && global.TroccoAudio) {
@@ -1249,7 +1430,7 @@
       global.UnitExplainer.renderResultScreen(activeSession, finishInfo, {
         onRetryWrong: function (wrongRecords) { startImmediateRetry(wrongRecords); },
         onGoNext: function (nextMode, nextId) {
-          if (nextMode === "stepup") startStepUpCourse(nextId, 1);
+          if (nextMode === "stepup") startStepUpCourse(nextId, 1, false);
           else launchLevelWithBriefing(nextMode, nextId, false);
         }
       });
@@ -1419,6 +1600,17 @@
       switchHomeTab("mypage");
       renderHomeScreen();
     };
+    const mailBtnTop = document.getElementById("btn-topbar-mail");
+    if (mailBtnTop) mailBtnTop.onclick = openLessonMailModal;
+    const mailBtnHome = document.getElementById("btn-home-lesson-mail");
+    if (mailBtnHome) mailBtnHome.onclick = openLessonMailModal;
+    const closeMailBtn = document.getElementById("btn-close-mail");
+    if (closeMailBtn) {
+      closeMailBtn.onclick = function () {
+        document.getElementById("modal-lesson-mail").hidden = true;
+      };
+    }
+
     document.getElementById("btn-topbar-table").onclick = function () {
       openEncyclopediaScreen("table");
     };
@@ -1477,7 +1669,7 @@
       });
     };
 
-    document.getElementById("btn-start-balance-test").onclick = startBalanceTest;
+    document.getElementById("btn-start-balance-test").onclick = function () { startBalanceTest(null); };
     document.getElementById("btn-start-retry-box").onclick = startRetryBox;
     document.getElementById("btn-start-challenge").onclick = function () {
       startChallengeStage(document.getElementById("challenge-cat-select").value || "random");
