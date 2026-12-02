@@ -1,8 +1,8 @@
 /* ==========================================================================
    js/garage.js
    トロッコアドベンチャー：単位マスター
-   - SVG線路開通マップ描画（高さ崩れ修正版）
-   - 3Dトロッコカスタムガレージ画面描画
+   - SVG線路開通マップ描画
+   - 3Dトロッコ改造スタジオ（ワントーン／ツートン・質感・車輪・正面・後部・ゼッケン）
    - 単位の計算表（色分けポスター）＆ 苦手カルテ・全48パターン＆辞典描画
    ========================================================================== */
 
@@ -19,7 +19,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     1. SVG線路開通マップ（width/height明示で確実に描画）
+     1. SVG線路開通マップ
      ---------------------------------------------------------------------- */
   function renderRouteMap(containerEl, member) {
     if (!containerEl || !global.UnitStore) return;
@@ -99,52 +99,325 @@
   }
 
   /* ----------------------------------------------------------------------
-     2. 3Dトロッコカスタムガレージ画面
+     2. 3Dトロッコ改造スタジオ（白ショールーム・仮装着＆一括保存）
      ---------------------------------------------------------------------- */
-  function renderGarageSlotList(containerEl, slot, items, ownedIds, equippedId, coins, onSelect) {
-    if (!containerEl) return;
-    containerEl.innerHTML = items
-      .map(function (item) {
-        const owned = ownedIds.indexOf(item.id) !== -1;
-        const equipped = equippedId === item.id;
-        const canBuy = coins >= item.price;
-        const btnLabel = equipped ? "装備中" : owned ? "装備する" : item.price + " コインで購入";
-        const bgStyle = item.hex.indexOf("linear-gradient") === 0 ? "background:" + item.hex : "background-color:" + item.hex;
+  let studioDraft = null;
+  let studioTab = "body";
+  let studioCallbacks = {};
+  let studioDragBound = false;
 
-        return (
-          '<div class="garage-item-card ' + (equipped ? "is-equipped" : "") + '">' +
-          '<div class="color-swatch" style="' + bgStyle + '"></div>' +
-          "<strong>" + esc(item.name) + "</strong>" +
-          '<span style="font-size:13px;color:#475569;">' + esc(item.desc) + "</span>" +
-          '<button type="button" class="level-btn ' +
-          (equipped ? "" : owned ? "is-basic" : "is-trocco") +
-          '" style="width:100%;" data-slot="' + slot + '" data-item-id="' + esc(item.id) + '" ' +
-          (equipped || (!owned && !canBuy) ? "disabled" : "") +
-          ">" + esc(btnLabel) + "</button>" +
-          "</div>"
-        );
-      })
-      .join("");
+  function isItemOwned(member, catKey, itemId) {
+    const owned = member && member.garage && member.garage.owned && member.garage.owned[catKey];
+    return Array.isArray(owned) && owned.indexOf(itemId) !== -1;
+  }
 
-    containerEl.onclick = function (ev) {
-      const btn = ev.target.closest("button[data-item-id]");
-      if (!btn || btn.disabled) return;
-      if (typeof onSelect === "function") {
-        onSelect(btn.getAttribute("data-slot"), btn.getAttribute("data-item-id"));
+  function renderPriceTag(member, catKey, item) {
+    if (!item || item.price <= 0 || isItemOwned(member, catKey, item.id)) {
+      return '<span class="studio-price-tag is-owned">所有済</span>';
+    }
+    return '<span class="studio-price-tag is-locked">' + item.price + " C</span>";
+  }
+
+  function renderColorSwatchesHtml(member, targetField, activeColorId) {
+    const colors = global.UnitStore.STUDIO_CATALOG.colors;
+    return (
+      '<div class="studio-swatch-grid">' +
+      colors
+        .map(function (c) {
+          const owned = c.price === 0 || isItemOwned(member, "colors", c.id);
+          const bgStyle = c.hex.indexOf("linear-gradient") === 0
+            ? "background:" + c.hex
+            : "background-color:" + c.hex;
+          return (
+            '<button type="button" class="studio-swatch-btn ' + (activeColorId === c.id ? "is-active" : "") +
+            '" data-set-field="' + targetField + '" data-set-val="' + esc(c.id) + '">' +
+            '<span class="studio-swatch-dot" style="' + bgStyle + '"></span>' +
+            "<span>" + esc(c.name) + "</span>" +
+            '<span style="font-size:10px;color:' + (owned ? "#15803d" : "#b45309") + ';">' +
+            (owned ? "所有" : c.price + "C") + "</span>" +
+            "</button>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+
+  function renderFinishRowHtml(member) {
+    const finishes = global.UnitStore.STUDIO_CATALOG.finish;
+    return (
+      '<div class="studio-finish-row">' +
+      finishes
+        .map(function (f) {
+          const owned = f.price === 0 || isItemOwned(member, "finish", f.id);
+          const label = f.name + (owned ? "" : " (" + f.price + "C)");
+          return (
+            '<button type="button" class="studio-toggle-pill ' + (studioDraft.finish === f.id ? "is-active" : "") +
+            '" data-set-field="finish" data-set-val="' + esc(f.id) + '">' + esc(label) + "</button>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+
+  function renderPartListHtml(member, catKey, titleText, descText) {
+    const list = global.UnitStore.STUDIO_CATALOG[catKey] || [];
+    const currentVal = studioDraft[catKey];
+    return (
+      '<h3 class="studio-sec-title">' + esc(titleText) + "</h3>" +
+      '<p class="studio-sec-desc">' + esc(descText) + "</p>" +
+      '<div class="studio-part-grid">' +
+      list
+        .map(function (item) {
+          return (
+            '<button type="button" class="studio-part-btn ' + (currentVal === item.id ? "is-active" : "") +
+            '" data-set-field="' + catKey + '" data-set-val="' + esc(item.id) + '">' +
+            '<span class="studio-part-info">' +
+            '<span class="studio-part-name">' + esc(item.name) + "</span>" +
+            '<span class="studio-part-desc">' + esc(item.desc) + "</span>" +
+            "</span>" +
+            renderPriceTag(member, catKey, item) +
+            "</button>"
+          );
+        })
+        .join("") +
+      "</div>"
+    );
+  }
+
+  function renderStudioPanel() {
+    const panel = document.getElementById("studio-panel-content");
+    const member = global.UnitStore.getActiveMember();
+    if (!panel || !studioDraft) return;
+
+    if (studioTab === "body") {
+      const cat = global.UnitStore.STUDIO_CATALOG;
+      const twoToneItem = cat.tone.find(function (t) { return t.id === "two"; });
+      panel.innerHTML =
+        '<h3 class="studio-sec-title">BASE TONE（塗装＆質感）</h3>' +
+        '<p class="studio-sec-desc">試し塗りは無料です。気に入ったら下の「SAVE DATA」で購入・保存できます。</p>' +
+
+        '<div class="studio-option-box ' + (studioDraft.tone === "one" ? "is-selected" : "") + '">' +
+        '<div class="studio-box-head">' +
+        '<span class="studio-box-title">ONE TONE（単色）</span>' +
+        '<button type="button" class="studio-toggle-pill ' + (studioDraft.tone === "one" ? "is-active" : "") +
+        '" data-set-field="tone" data-set-val="one">単色にする</button>' +
+        "</div>" +
+        renderFinishRowHtml(member) +
+        renderColorSwatchesHtml(member, "mainColor", studioDraft.mainColor) +
+        "</div>" +
+
+        '<div class="studio-option-box ' + (studioDraft.tone === "two" ? "is-selected" : "") + '">' +
+        '<div class="studio-box-head">' +
+        '<span class="studio-box-title">TWO TONE（ツートン）</span>' +
+        '<div style="display:flex;align-items:center;gap:6px;">' +
+        renderPriceTag(member, "tone", twoToneItem) +
+        '<button type="button" class="studio-toggle-pill ' + (studioDraft.tone === "two" ? "is-active" : "") +
+        '" data-set-field="tone" data-set-val="two">ツートンにする</button>' +
+        "</div>" +
+        "</div>" +
+        '<p class="studio-sec-desc" style="margin:0;">上部の帯・リアウイングのサブカラー</p>' +
+        renderColorSwatchesHtml(member, "subColor", studioDraft.subColor) +
+        "</div>";
+    } else if (studioTab === "front") {
+      panel.innerHTML = renderPartListHtml(member, "front", "FRONT（正面ライト＆バンパー）", "トロッコの顔つきを改造します。");
+    } else if (studioTab === "side") {
+      panel.innerHTML = renderPartListHtml(member, "wheel", "SIDE + WHEEL（車輪カスタム）", "走行中にくるくる回転する4つの車輪を選びます。");
+    } else if (studioTab === "back") {
+      panel.innerHTML = renderPartListHtml(member, "back", "BACK（後部・エアロパーツ）", "プレイ中の後方視点でずっと見えるリアパーツを改造します。");
+    } else {
+      const presets = ["01", "05", "07", "10", "99", ""];
+      panel.innerHTML =
+        '<h3 class="studio-sec-title">SIDE NUMBER（サイドゼッケン）</h3>' +
+        '<p class="studio-sec-desc">車体の両横に好きな数字（最大3文字・無料）を入れられます。</p>' +
+        '<div class="studio-option-box is-selected">' +
+        '<div class="studio-number-row">' +
+        '<input type="text" id="studio-num-input" class="studio-number-input" maxlength="3" placeholder="01" value="' + esc(studioDraft.number || "") + '" />' +
+        '<span class="caption-note">半角英数字3文字まで</span>' +
+        "</div>" +
+        '<div class="studio-finish-row">' +
+        presets
+          .map(function (p) {
+            const label = p === "" ? "ゼッケンなし" : "No." + p;
+            return (
+              '<button type="button" class="studio-toggle-pill ' + ((studioDraft.number || "") === p ? "is-active" : "") +
+              '" data-set-field="number" data-set-val="' + esc(p) + '">' + esc(label) + "</button>"
+            );
+          })
+          .join("") +
+        "</div>" +
+        "</div>";
+
+      const numInp = document.getElementById("studio-num-input");
+      if (numInp) {
+        numInp.oninput = function () {
+          studioDraft.number = numInp.value.replace(/[^0-9A-Za-z]/g, "").toUpperCase().slice(0, 3);
+          if (global.TroccoScene3D) global.TroccoScene3D.applyCustomization(studioDraft);
+          updateStudioFooter();
+        };
       }
+    }
+
+    panel.onclick = function (ev) {
+      const btn = ev.target.closest("[data-set-field]");
+      if (!btn) return;
+      const field = btn.getAttribute("data-set-field");
+      const val = btn.getAttribute("data-set-val");
+      if (global.TroccoAudio) global.TroccoAudio.playKeyTap();
+
+      if (field === "subColor") {
+        studioDraft.tone = "two";
+        studioDraft.subColor = val;
+      } else {
+        studioDraft[field] = val;
+      }
+      if (global.TroccoScene3D) global.TroccoScene3D.applyCustomization(studioDraft);
+      renderStudioPanel();
+      updateStudioFooter();
     };
   }
 
-  function renderGarageScreen(member, onSelectItem) {
-    const balanceEl = document.getElementById("garage-coin-balance");
-    if (balanceEl) balanceEl.textContent = String(member.coins || 0);
+  function updateStudioFooter() {
+    const member = global.UnitStore.getActiveMember();
+    const balEl = document.getElementById("garage-coin-balance");
+    const costEl = document.getElementById("studio-cost-summary");
+    const saveBtn = document.getElementById("btn-studio-save");
+    const saveSub = document.getElementById("studio-save-sub");
 
-    const cat = global.UnitStore.GARAGE_CATALOG;
-    const g = member.garage;
+    if (balEl) balEl.textContent = String(member.coins || 0);
+    if (!studioDraft) return;
 
-    renderGarageSlotList(document.getElementById("garage-body-list"), "body", cat.body, g.ownedBodies, g.equipped.body, member.coins || 0, onSelectItem);
-    renderGarageSlotList(document.getElementById("garage-spark-list"), "spark", cat.spark, g.ownedSparks, g.equipped.spark, member.coins || 0, onSelectItem);
-    renderGarageSlotList(document.getElementById("garage-light-list"), "light", cat.light, g.ownedLights, g.equipped.light, member.coins || 0, onSelectItem);
+    const calc = global.UnitStore.calcStudioDraftCost(studioDraft, member);
+    if (costEl) {
+      costEl.classList.toggle("is-short", !calc.canAfford);
+      if (calc.totalCost === 0) {
+        costEl.textContent = "追加コイン：0（無料保存OK）";
+      } else if (calc.canAfford) {
+        costEl.textContent = "購入合計：" + calc.totalCost + " コイン";
+      } else {
+        costEl.textContent = "コイン不足（あと " + (calc.totalCost - (member.coins || 0)) + " C）";
+      }
+    }
+    if (saveBtn) saveBtn.disabled = !calc.canAfford;
+    if (saveSub) {
+      saveSub.textContent = calc.totalCost > 0 ? calc.totalCost + "Cで購入して決定" : "この改造で決定";
+    }
+  }
+
+  function bindStudioViewportDrag() {
+    if (studioDragBound) return;
+    const vp = document.getElementById("studio-viewport");
+    if (!vp) return;
+    studioDragBound = true;
+
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    vp.addEventListener("pointerdown", function (ev) {
+      if (ev.target.closest("button")) return;
+      dragging = true;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      if (vp.setPointerCapture) {
+        try { vp.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+      }
+    });
+
+    vp.addEventListener("pointermove", function (ev) {
+      if (!dragging) return;
+      const dx = ev.clientX - lastX;
+      const dy = ev.clientY - lastY;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      if (global.TroccoScene3D) global.TroccoScene3D.rotateStudio(dx, dy);
+    });
+
+    function endDrag() { dragging = false; }
+    vp.addEventListener("pointerup", endDrag);
+    vp.addEventListener("pointercancel", endDrag);
+  }
+
+  function openStudio(member, callbacks) {
+    studioCallbacks = callbacks || {};
+    studioDraft = Object.assign({}, member.garage.equipped);
+    studioTab = "body";
+
+    bindStudioViewportDrag();
+
+    /* 右端アングル切替ボタン */
+    const angleBar = document.getElementById("studio-angle-bar");
+    if (angleBar) {
+      angleBar.querySelectorAll(".studio-angle-btn").forEach(function (b) {
+        b.classList.toggle("is-active", b.getAttribute("data-studio-tab") === studioTab);
+      });
+      angleBar.onclick = function (ev) {
+        const btn = ev.target.closest("[data-studio-tab]");
+        if (!btn) return;
+        if (global.TroccoAudio) global.TroccoAudio.playClick();
+        studioTab = btn.getAttribute("data-studio-tab") || "body";
+        angleBar.querySelectorAll(".studio-angle-btn").forEach(function (b) {
+          b.classList.toggle("is-active", b === btn);
+        });
+        if (global.TroccoScene3D) global.TroccoScene3D.setStudioAngle(studioTab, false);
+        renderStudioPanel();
+      };
+    }
+
+    /* リセットボタン（保存済みに戻す） */
+    const resetBtn = document.getElementById("btn-studio-reset");
+    if (resetBtn) {
+      resetBtn.onclick = function () {
+        if (global.TroccoAudio) global.TroccoAudio.playClick();
+        const m = global.UnitStore.getActiveMember();
+        const savedStr = JSON.stringify(m.garage.equipped);
+        const draftStr = JSON.stringify(studioDraft);
+        studioDraft = savedStr === draftStr
+          ? global.UnitStore.getDefaultStudioConfig()
+          : Object.assign({}, m.garage.equipped);
+        if (global.TroccoScene3D) global.TroccoScene3D.applyCustomization(studioDraft);
+        renderStudioPanel();
+        updateStudioFooter();
+        if (studioCallbacks.onNotify) {
+          studioCallbacks.onNotify(savedStr === draftStr ? "初期ノーマル状態に戻しました（未保存）。" : "保存済みの状態に戻しました。");
+        }
+      };
+    }
+
+    /* SAVE DATAボタン（一括購入＆保存） */
+    const saveBtn = document.getElementById("btn-studio-save");
+    if (saveBtn) {
+      saveBtn.onclick = function () {
+        const res = global.UnitStore.commitStudioDraft(studioDraft);
+        if (res.ok) {
+          if (global.TroccoAudio) global.TroccoAudio.playUnlock();
+          renderStudioPanel();
+          updateStudioFooter();
+          if (studioCallbacks.onSaved) studioCallbacks.onSaved();
+        }
+        if (studioCallbacks.onNotify) studioCallbacks.onNotify(res.message);
+      };
+    }
+
+    /* ホームへ戻るボタン（未保存の試し塗りを破棄して保存済みへ戻す） */
+    const exitBtn = document.getElementById("btn-studio-exit");
+    if (exitBtn) {
+      exitBtn.onclick = function () {
+        if (global.TroccoAudio) global.TroccoAudio.playClick();
+        const m = global.UnitStore.getActiveMember();
+        if (global.TroccoScene3D) global.TroccoScene3D.applyCustomization(m.garage.equipped);
+        if (studioCallbacks.onExit) studioCallbacks.onExit();
+      };
+    }
+
+    if (global.TroccoScene3D) {
+      global.TroccoScene3D.applyCustomization(studioDraft);
+      global.TroccoScene3D.setStudioAngle("body", true);
+    }
+
+    renderStudioPanel();
+    updateStudioFooter();
   }
 
   /* ----------------------------------------------------------------------
@@ -178,8 +451,8 @@
     const ruleBannerHtml =
       '<div class="poster-rule-banner">' +
       "<span>図で覚えよう！</span>" +
-      '<span class="poster-rule-mul">右に1つ移動したら 10倍する（0が1つ増える）</span>' +
-      '<span class="poster-rule-div">左に1つ移動したら 10で割る（小数点が左へ1ケタ）</span>' +
+      '<span class="poster-rule-mul">右に1つ移動したら 10倍する</span>' +
+      '<span class="poster-rule-div">左に1つ移動したら 10で割る</span>' +
       "</div>";
 
     containerEl.innerHTML =
@@ -304,7 +577,7 @@
 
   global.UnitGarage = {
     renderRouteMap: renderRouteMap,
-    renderGarageScreen: renderGarageScreen,
+    openStudio: openStudio,
     renderEncyclopediaScreen: renderEncyclopediaScreen
   };
 })(window);
