@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/main.js
    トロッコアドベンチャー：単位マスター
-   メインアプリケーション統括コントローラ（v4：改造スタジオ＆10秒図解カード版）
+   メインアプリケーション統括コントローラ（v7：初級全解放＆常時図解ヒント版）
    ========================================================================== */
 
 (function (global) {
@@ -48,6 +48,7 @@
   let inputAttemptCount = 0;
   let challengeHintStep = 0;
   let inputAwaitingAction = false;
+  let basicAlwaysHintCollapsed = false;
 
   /* モーダル・確認ボード制御 */
   let pinBuffer = "";
@@ -160,12 +161,19 @@
     wrap.innerHTML = list
       .map(function (tier) {
         const prog = global.UnitStore.getStepUpProgress(tier.id, member);
+        const isBasicTier = tier.id === "basic";
         const inProgress = !prog.cleared && (prog.currentStep > 1 || prog.currentIndexInStep > 0);
-        const subLine = prog.cleared
-          ? "全4ステップ完走済み（" + (prog.clearCount || 1) + "回） ｜ 好きなStepから復習できます"
-          : inProgress
-          ? "途中セーブあり：Step " + prog.currentStep + " の " + (prog.currentIndexInStep + 1) + "問目から再開"
-          : "Step 1〜4 各5問（全20問） ｜ 初回完走 +" + tier.rewardCoins + "コイン";
+
+        let subLine = "";
+        if (prog.cleared) {
+          subLine = "全4ステップ完走済み（" + (prog.clearCount || 1) + "回） ｜ 好きなStepから復習できます";
+        } else if (inProgress) {
+          subLine = "途中セーブあり：Step " + prog.currentStep + " の " + (prog.currentIndexInStep + 1) + "問目から再開";
+        } else if (isBasicTier) {
+          subLine = "全Step初期解放・王道図解ヒント常時つき ｜ 好きなStepから練習OK";
+        } else {
+          subLine = "Step 1〜4 各5問（全20問） ｜ 初回完走 +" + tier.rewardCoins + "コイン";
+        }
 
         const ctaLabel = prog.cleared ? "もう1周" : inProgress ? "つづきから" : "はじめる";
         const ctaCls = prog.cleared ? "is-green" : "";
@@ -175,7 +183,8 @@
             const done = Boolean(prog.completedSteps && prog.completedSteps[sNum - 1]);
             const isCur = !prog.cleared && prog.currentStep === sNum;
             const cls = done ? "is-done" : isCur ? "is-current" : "";
-            const clickable = prog.cleared || done || sNum === 1;
+            /* 初級はStep 1〜4を最初からすべて解放して自由選択可能にする */
+            const clickable = isBasicTier || prog.cleared || done || sNum === 1;
             return (
               '<button type="button" class="step-chip ' + cls + '" data-su-tier="' + tier.id + '" data-su-step="' + sNum + '" ' +
               (clickable ? "" : "disabled") + ">Step " + sNum + (done ? " 済" : "") + "</button>"
@@ -381,7 +390,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     ステップアップクラス（10秒図解カード＋連続20問＋類題再チャレンジ）
+     ステップアップクラス（10秒図解カード＋初級常時ヒント＋類題再チャレンジ）
      ---------------------------------------------------------------------- */
   function startStepUpCourse(tierId, forcedStepNum) {
     if (global.TroccoAudio) {
@@ -400,6 +409,8 @@
       global.UnitStore.resetStepUpPosition(tierId, 1);
     }
 
+    basicAlwaysHintCollapsed = false;
+
     stepUpRun = {
       tierId: tierId,
       tierName: tierDef.name,
@@ -409,7 +420,7 @@
       retryCount: 0
     };
 
-    lastLaunchAction = function () { startStepUpCourse(tierId, 1); };
+    lastLaunchAction = function () { startStepUpCourse(tierId, forcedStepNum || 1); };
     showStepUpBridgeCard(stepUpRun.stepNum, startSlot === 0 ? "start" : "resume");
   }
 
@@ -423,14 +434,16 @@
       tierDef.shortName + " ｜ " + (reason === "next" ? "Step " + (stepNum - 1) + " 突破！つぎへ" : "10秒確認カード");
     document.getElementById("briefing-title").textContent = stepInfo.title;
 
-    /* 言葉を並べる重複を排除し、具体例＋図解＋短い合言葉だけで見せる */
     if (descEl) { descEl.textContent = ""; descEl.hidden = true; }
     if (rulesEl) { rulesEl.innerHTML = ""; rulesEl.hidden = true; }
 
     document.getElementById("briefing-svg-wrap").innerHTML =
       global.UnitExplainer.renderStepUpBridgeHtml(stepNum, stepUpRun.tierId);
 
-    document.getElementById("btn-briefing-start").textContent = "Step " + stepNum + "（全5問）をスタート";
+    document.getElementById("btn-briefing-start").textContent =
+      stepUpRun.tierId === "basic"
+        ? "図解ヒントを見ながら Step " + stepNum + "（全5問）へ"
+        : "Step " + stepNum + "（全5問）をスタート";
 
     briefingAction = function () {
       const q = global.StepUpData.generateQuestion(stepUpRun.tierId, stepUpRun.stepNum, stepUpRun.slotIndex, null);
@@ -438,6 +451,35 @@
     };
 
     showScreen("screen-briefing");
+  }
+
+  /* 初級編の常時図解ヒントボックスを描画（開閉トグルつき） */
+  function renderBasicAlwaysHintBox(stepNum) {
+    const hintBox = document.getElementById("input-hint-box");
+    if (!hintBox || !global.UnitExplainer) return;
+
+    const svgHtml = global.UnitExplainer.renderStepUpAlwaysHintHtml(stepNum);
+    hintBox.hidden = false;
+    hintBox.innerHTML =
+      '<div class="always-hint-head">' +
+      '<span class="always-hint-title">初級編・常時ヒント（図を見ながら解こう！）</span>' +
+      '<button type="button" id="btn-toggle-always-hint" class="always-hint-toggle">' +
+      (basicAlwaysHintCollapsed ? "図をひらく" : "図をかくす") + "</button>" +
+      "</div>" +
+      '<div id="always-hint-body" class="always-hint-body"' + (basicAlwaysHintCollapsed ? " hidden" : "") + ">" +
+      svgHtml +
+      "</div>";
+
+    const tgl = document.getElementById("btn-toggle-always-hint");
+    if (tgl) {
+      tgl.onclick = function () {
+        if (global.TroccoAudio) global.TroccoAudio.playClick();
+        basicAlwaysHintCollapsed = !basicAlwaysHintCollapsed;
+        const body = document.getElementById("always-hint-body");
+        if (body) body.hidden = basicAlwaysHintCollapsed;
+        tgl.textContent = basicAlwaysHintCollapsed ? "図をひらく" : "図をかくす";
+      };
+    }
   }
 
   function advanceStepUpAfterCorrect(clearedQuestion, userAnswerText) {
@@ -835,6 +877,11 @@
       modeBadge.textContent = "ステップアップ・" + tierDef.shortName;
       progBadge.textContent = "Step " + stepUpRun.stepNum + "（" + (stepUpRun.slotIndex + 1) + "/5）";
       extraEl.textContent = q.isSimilarRetry ? "類題チャレンジ中" : "";
+
+      /* 初級編は王道の図解ヒントを常時表示（補助輪つき反復） */
+      if (stepUpRun.tierId === "basic") {
+        renderBasicAlwaysHintBox(stepUpRun.stepNum);
+      }
     } else if (inputMode === "challenge") {
       modeBadge.textContent = "最難関ステージ";
       const cat = global.UnitData.getChallengeCategoryById(q.challengeCategory);
@@ -1017,6 +1064,10 @@
         const dockEl = document.getElementById("input-dock");
         if (dockEl) dockEl.hidden = true;
 
+        /* 解説カード表示中は重複しないよう常時ヒントを一時非表示にする */
+        const hintBox = document.getElementById("input-hint-box");
+        if (hintBox) hintBox.hidden = true;
+
         const fbBox = document.getElementById("input-inline-feedback");
         fbBox.hidden = false;
         fbBox.className = "input-inline-feedback is-ng";
@@ -1116,7 +1167,7 @@
         inputState.slots = inputState.slots.map(function () { return ""; });
         inputState.unit = "";
         renderInputFieldsAndUnits();
-        showToast("ドット図を見て、もう1回入力してみよう！");
+        showToast("図を見て、もう1回入力してみよう！");
         return;
       }
     }
