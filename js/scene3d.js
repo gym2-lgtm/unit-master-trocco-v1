@@ -1,9 +1,7 @@
 /* ==========================================================================
    js/scene3d.js
    トロッコアドベンチャー：単位マスター
-   Three.js 3Dエンジン（v4）
-   - モード1 "play"：後方TPS視点（改造した愛車の全体・車輪回転・ウイング等を見ながら疾走）
-   - モード2 "studio"：真っ白なショールーム空間・ドラッグ360度回転・部位別アングル補間
+   Three.js 3Dエンジン（v5：スマホ縦画面の自動フィット＆後方TPS視点対応）
    ========================================================================== */
 
 (function (global) {
@@ -38,7 +36,6 @@
     metallic: { roughness: 0.26, metalness: 0.82 }
   };
 
-  /* スタジオ視点プリセット（yaw: 水平角, pitch: 仰角, dist: カメラ距離） */
   const STUDIO_PRESETS = {
     body: { yaw: 0.72, pitch: 0.34, dist: 4.5 },
     front: { yaw: 0.08, pitch: 0.22, dist: 3.9 },
@@ -57,27 +54,26 @@
   let lastTimestamp = 0;
   let elapsedTotal = 0;
 
-  let currentMode = "play"; /* "play" | "studio" */
+  let currentMode = "play";
   let currentQuality = "medium";
   let currentArea = 1;
   let selectedSide = "center";
   let runningState = "idle";
 
-  /* プレイ走行用パラメータ */
   let currentX = 0;
   let targetX = 0;
   let currentRoll = 0;
   let fallTimer = 0;
 
-  /* スタジオ回転カメラ状態 */
+  /* スタジオカメラ状態 */
   let studioYaw = STUDIO_PRESETS.body.yaw;
   let studioPitch = STUDIO_PRESETS.body.pitch;
   let studioDist = STUDIO_PRESETS.body.dist;
   let targetStudioYaw = STUDIO_PRESETS.body.yaw;
   let targetStudioPitch = STUDIO_PRESETS.body.pitch;
   let targetStudioDist = STUDIO_PRESETS.body.dist;
+  let studioDistScale = 1.0;
 
-  /* カスタマイズ状態 */
   let activeCustom = {
     tone: "one",
     mainColor: "red",
@@ -89,7 +85,6 @@
     number: "01"
   };
 
-  /* シーン要素参照 */
   let ambientLight = null;
   let dirLight = null;
   let studioFillLight = null;
@@ -103,7 +98,6 @@
   let sparkSystem = null;
   let sparkMat = null;
 
-  /* 立体トロッコ部品参照 */
   let cartRoot = null;
   let cartMainMat = null;
   let cartSubMat = null;
@@ -344,7 +338,6 @@
     studioFloorGroup.visible = false;
     scene.add(studioFloorGroup);
 
-    /* うっすら接地影 */
     const shadowDisc = new THREE.Mesh(
       new THREE.PlaneGeometry(4.2, 5.0),
       new THREE.MeshBasicMaterial({ map: createShadowDiscTexture(), transparent: true, depthWrite: false })
@@ -353,7 +346,6 @@
     shadowDisc.position.y = 0.01;
     studioFloorGroup.add(shadowDisc);
 
-    /* ショールーム用の短い飾りレール2本 */
     const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
     [-0.64, 0.64].forEach(function (rx) {
       const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 3.4), railMat);
@@ -362,9 +354,6 @@
     });
   }
 
-  /* ----------------------------------------------------------------------
-     フル立体トロッコ造形（前＝-Z、後ろ＝+Z）
-     ---------------------------------------------------------------------- */
   function buildDetailedTrocco() {
     cartRoot = new THREE.Group();
     scene.add(cartRoot);
@@ -375,22 +364,18 @@
     const innerMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85, metalness: 0.2 });
     const seatMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.75, metalness: 0.1 });
 
-    /* 下部シャーシ＆バンパーフレーム */
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.22, 2.25), chassisMat);
     chassis.position.set(0, 0.42, 0);
     cartRoot.add(chassis);
 
-    /* 車体下半分（メインカラー） */
     const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.46, 2.12), cartMainMat);
     lowerBody.position.set(0, 0.74, 0);
     cartRoot.add(lowerBody);
 
-    /* 車体上半分・ツートン帯＆リム（サブカラー／単色時はメインと同色） */
     const upperBand = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 2.2), cartSubMat);
     upperBand.position.set(0, 1.08, 0);
     cartRoot.add(upperBand);
 
-    /* コックピット内側＆ベンチシート */
     const cabinHole = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.16, 1.84), innerMat);
     cabinHole.position.set(0, 1.15, 0);
     cartRoot.add(cabinHole);
@@ -399,14 +384,12 @@
     seat.position.set(0, 1.08, 0.42);
     cartRoot.add(seat);
 
-    /* フロント風防ガラス（少し斜め） */
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.62 });
     const windShield = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.34, 0.06), glassMat);
     windShield.position.set(0, 1.32, -0.82);
     windShield.rotation.x = 0.35;
     cartRoot.add(windShield);
 
-    /* 両サイドのゼッケンプレート */
     plateTexture = createNumberPlateTexture("01");
     const plateMat = new THREE.MeshBasicMaterial({ map: plateTexture });
     const plateGeo = new THREE.PlaneGeometry(0.68, 0.34);
@@ -421,7 +404,6 @@
     plateMeshLeft.rotation.y = -Math.PI / 2;
     cartRoot.add(plateMeshLeft);
 
-    /* 差し替え可能パーツスロット */
     wheelGroup = new THREE.Group();
     frontGroup = new THREE.Group();
     backGroup = new THREE.Group();
@@ -479,7 +461,6 @@
         hub.rotation.z = Math.PI / 2;
         wPivot.add(hub);
 
-        /* 回転が視覚的にわかるスポークバー */
         const bar = new THREE.Mesh(new THREE.BoxGeometry(width + 0.05, radius * 1.45, 0.06), hubMat);
         wPivot.add(bar);
 
@@ -517,7 +498,6 @@
       led.position.set(0, 0.92, -1.19);
       frontGroup.add(led);
     } else if (frontId === "cowcatcher") {
-      /* 機関車風バンパー＆鉄骨排障器 */
       const beam = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.16, 0.18), metalMat);
       beam.position.set(0, 0.48, -1.2);
       frontGroup.add(beam);
@@ -539,7 +519,6 @@
       lens.position.set(0, 0.92, -1.21);
       frontGroup.add(lens);
     } else {
-      /* 標準1灯ライト */
       const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.18, 14), metalMat);
       housing.rotation.x = Math.PI / 2;
       housing.position.set(0, 0.86, -1.12);
@@ -559,7 +538,6 @@
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.9 });
     const tailRed = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
-    /* 全仕様共通のテールランプ2灯（後方TPS視点で映える） */
     [-0.52, 0.52].forEach(function (tx) {
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.05), tailRed);
       lamp.position.set(tx, 0.84, 1.08);
@@ -647,9 +625,6 @@
     scene.add(sparkSystem);
   }
 
-  /* ----------------------------------------------------------------------
-     公開API：カスタマイズ適用・モード切替・スタジオカメラ制御
-     ---------------------------------------------------------------------- */
   function applyCustomization(cfg) {
     if (!cfg) return;
     activeCustom = Object.assign({}, activeCustom, cfg);
@@ -691,24 +666,45 @@
     }
   }
 
+  /* #studio-viewport の実寸から中央合わせ＆スマホ縦画面の自動引きズームを計算 */
   function updateStudioLayout() {
     if (!camera || !renderer) return;
     const w = global.innerWidth;
     const h = global.innerHeight;
 
     if (currentMode === "studio") {
-      if (w > 760) {
-        /* PC: 左360pxパネル、右の残り幅の中央にトロッコを配置 */
+      const vp = document.getElementById("studio-viewport");
+      const rect = vp ? vp.getBoundingClientRect() : null;
+      const isMobile = w <= 760;
+
+      if (rect && rect.width > 40 && rect.height > 40) {
+        const topPad = isMobile ? 42 : 56;
+        const bottomPad = isMobile ? 52 : 28;
+        const rightPad = isMobile ? 12 : 84;
+        const leftPad = 12;
+
+        const cx = rect.left + leftPad + (rect.width - leftPad - rightPad) * 0.5;
+        const cy = rect.top + topPad + (rect.height - topPad - bottomPad) * 0.5;
+        camera.setViewOffset(w, h, Math.round(w * 0.5 - cx), Math.round(h * 0.5 - cy), w, h);
+
+        const availW = Math.max(120, rect.width - leftPad - rightPad);
+        const availH = Math.max(110, rect.height - topPad - bottomPad);
+        const tanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
+        const reqDistW = (3.1 * h) / (2 * tanHalfFov * availW);
+        const reqDistH = (2.25 * h) / (2 * tanHalfFov * availH);
+        const reqDist = Math.max(reqDistW, reqDistH);
+        studioDistScale = Math.max(1.0, reqDist / 4.4);
+      } else if (!isMobile) {
         const panelW = Math.min(360, Math.round(w * 0.42));
-        const shiftX = -Math.round(panelW * 0.5);
-        camera.setViewOffset(w, h, shiftX, 0, w, h);
+        camera.setViewOffset(w, h, -Math.round(panelW * 0.5), 0, w, h);
+        studioDistScale = 1.0;
       } else {
-        /* スマホ: 上44%のプレビュー領域の中央にトロッコを配置 */
-        const shiftY = Math.round(h * 0.26);
-        camera.setViewOffset(w, h, 0, shiftY, w, h);
+        camera.setViewOffset(w, h, 0, Math.round(h * 0.27), w, h);
+        studioDistScale = 1.95;
       }
     } else {
       camera.clearViewOffset();
+      studioDistScale = 1.0;
     }
   }
 
@@ -734,11 +730,13 @@
         cartRoot.rotation.set(0, 0, 0);
       }
       setStudioAngle("body", true);
+      updateStudioLayout();
+      global.requestAnimationFrame(updateStudioLayout);
     } else {
       setArea(currentArea);
       resetPosition();
+      updateStudioLayout();
     }
-    updateStudioLayout();
   }
 
   function setStudioAngle(presetKey, instant) {
@@ -867,7 +865,6 @@
     lastTimestamp = now;
     elapsedTotal += dt;
 
-    /* レインボー塗装の動的アニメーション */
     if (activeCustom.mainColor === "rainbow" && cartMainMat) {
       cartMainMat.color.setHSL((elapsedTotal * 0.22) % 1, 0.82, 0.5);
     }
@@ -877,15 +874,15 @@
     }
 
     if (currentMode === "studio") {
-      /* 白スタジオ：滑らかなオービットカメラ補間 */
       studioYaw += (targetStudioYaw - studioYaw) * Math.min(1, dt * 8.5);
       studioPitch += (targetStudioPitch - studioPitch) * Math.min(1, dt * 8.5);
       studioDist += (targetStudioDist - studioDist) * Math.min(1, dt * 8.5);
 
-      const lookY = 0.88;
-      const cx = Math.sin(studioYaw) * Math.cos(studioPitch) * studioDist;
-      const cy = lookY + Math.sin(studioPitch) * studioDist;
-      const cz = -Math.cos(studioYaw) * Math.cos(studioPitch) * studioDist;
+      const effDist = studioDist * studioDistScale;
+      const lookY = 0.86;
+      const cx = Math.sin(studioYaw) * Math.cos(studioPitch) * effDist;
+      const cy = lookY + Math.sin(studioPitch) * effDist;
+      const cz = -Math.cos(studioYaw) * Math.cos(studioPitch) * effDist;
       camera.position.set(cx, cy, cz);
       camera.lookAt(0, lookY, 0);
 
@@ -893,7 +890,6 @@
       return;
     }
 
-    /* プレイモード（後方TPS視点：改造トロッコ全体を見ながら疾走） */
     let forwardSpeed = 14.5;
     if (runningState === "detour") forwardSpeed = 18.5;
     else if (runningState === "falling") forwardSpeed = 5.5;
@@ -913,7 +909,6 @@
     }
     if (starField && starField.visible) starField.rotation.z += dt * 0.025;
 
-    /* 4つの車輪を走行スピードに合わせて回転 */
     const wheelSpin = forwardSpeed * dt * 2.4;
     for (let w = 0; w < wheelNodes.length; w++) {
       wheelNodes[w].rotation.x -= wheelSpin;
