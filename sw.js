@@ -1,10 +1,10 @@
 /* ==========================================================================
    sw.js
    トロッコアドベンチャー：単位マスター
-   Service Worker（v2：UI＆単位の計算表刷新版）
+   Service Worker（v3：ステップアップクラス・すっきりUI・スマホ入力修正版）
    ========================================================================== */
 
-const CACHE_NAME = "unit-master-trocco-v2";
+const CACHE_NAME = "unit-master-trocco-v3";
 
 const CORE_ASSETS = [
   "./",
@@ -13,6 +13,7 @@ const CORE_ASSETS = [
   "./manifest.webmanifest",
   "./data/glossary.js",
   "./data/units.js",
+  "./data/stepup.js",
   "./js/store.js",
   "./js/audio.js",
   "./js/scene3d.js",
