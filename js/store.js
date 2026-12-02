@@ -1,8 +1,8 @@
 /* ==========================================================================
    js/store.js
-   トロッコアドベンチャー：単位マスター
-   複数プロフィール・進捗ロック・ステップアップ途中セーブ・
-   3D改造スタジオ（仮装着＆一括購入）・学習スタンプ・保護者管理（1192296）
+   トロッコアドベンチャー：単位マスター（v8）
+   - 毎朝1通自動生成「今日のレッスン便（苦手分析＋直行2メニュー＋完了スタンプ）」
+   - 複数プロフィール・ステップアップ途中セーブ・3D改造スタジオ・保護者管理
    ========================================================================== */
 
 (function (global) {
@@ -11,7 +11,6 @@
   const STORAGE_KEY = "unit_master_trocco_save_v1";
   const PARENT_PIN = "1192296";
 
-  /* 3Dトロッコ改造スタジオ カタログ */
   const STUDIO_CATALOG = {
     tone: [
       { id: "one", name: "ONE TONE（単色）", price: 0, desc: "車体全体を1色でシンプルに塗装" },
@@ -67,6 +66,11 @@
     return y + "-" + m + "-" + day;
   }
 
+  function getTodayDisplayDate() {
+    const d = new Date();
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+  }
+
   function createDailyState(dateKey, boxCountNow) {
     return {
       date: dateKey,
@@ -75,6 +79,7 @@
       testBonusClaimed: false,
       boxClearClaimed: false,
       boxPeakCount: boxCountNow || 0,
+      lessonMail: null,
       missions: [
         {
           id: "m_play_basic_or_trocco",
@@ -216,8 +221,6 @@
         }
       });
     }
-
-    /* 旧バージョン（ownedBodies / equipped.body）からの自動引き継ぎ */
     if (rawGarage && Array.isArray(rawGarage.ownedBodies)) {
       owned.colors = uniqueList(owned.colors.concat(rawGarage.ownedBodies));
     }
@@ -235,6 +238,309 @@
     }
 
     return { owned: owned, equipped: equipped };
+  }
+
+  /* ----------------------------------------------------------------------
+     毎朝1通自動生成：今日のレッスン便（苦手分析＋直行ボタン2つ）
+     ---------------------------------------------------------------------- */
+  const STEP_SHORT_NAMES = {
+    1: "Step 1（小数点移動）",
+    2: "Step 2（長さ・重さ・かさ）",
+    3: "Step 3（面積：平米・a・ha）",
+    4: "Step 4（体積と容積：立方）"
+  };
+
+  function actionSignature(act) {
+    if (!act) return "";
+    return [act.type, act.tierId || "", act.stepNum || "", act.levelId || "", act.domain || ""].join(":");
+  }
+
+  function generateDailyLessonMail(member, dateKey) {
+    const boxCount = (member.retryBox || []).length;
+    const summary = computeDomainSummary(member);
+    const attemptedDomains = summary.filter(function (d) { return d.attempts > 0; });
+    attemptedDomains.sort(function (a, b) { return (a.accuracy || 0) - (b.accuracy || 0); });
+    const weakDom = attemptedDomains.length > 0 ? attemptedDomains[0] : null;
+
+    const basicProg = getStepUpProgress("basic", member);
+    const stdProg = getStepUpProgress("standard", member);
+    const advProg = getStepUpProgress("advanced", member);
+
+    const basicNextUnfinished = [1, 2, 3, 4].find(function (n) {
+      return !(basicProg.completedSteps && basicProg.completedSteps[n - 1]);
+    });
+    const stdNextUnfinished = [1, 2, 3, 4].find(function (n) {
+      return !(stdProg.completedSteps && stdProg.completedSteps[n - 1]);
+    });
+
+    /* 未クリアの解放済みトロッコ・基礎を探す */
+    let readyTroccoLv = null;
+    let readyBasicLv = null;
+    for (let lv = 1; lv <= 6; lv++) {
+      const acc = getLevelAccess(member, lv);
+      if (acc.troccoUnlocked && !acc.troccoCleared && readyTroccoLv === null) readyTroccoLv = lv;
+      if (acc.basicUnlocked && !acc.basicCleared && readyBasicLv === null) readyBasicLv = lv;
+    }
+
+    /* タスク1（ウォームアップ・弱点補強） */
+    let task1 = null;
+    let analysisText = "";
+
+    if (boxCount >= 1) {
+      task1 = {
+        id: "t1",
+        role: "メニュー1：ウォームアップ",
+        title: "間違いやり直しBOX（" + boxCount + "件）",
+        sub: "前に間違えた問題を撤去してウォーミングアップ",
+        action: { type: "retry_box" },
+        done: false
+      };
+      analysisText =
+        "やり直しBOXに " + boxCount + "件 の問題がたまっています。まずはここで苦手をスッキリ撤去してから次へ進もう！";
+    } else if (!basicProg.cleared && (basicProg.currentStep > 1 || basicProg.currentIndexInStep > 0)) {
+      const rem = 5 - (basicProg.currentIndexInStep || 0);
+      task1 = {
+        id: "t1",
+        role: "メニュー1：つづきから",
+        title: "初級 " + STEP_SHORT_NAMES[basicProg.currentStep],
+        sub: "あと " + rem + "問 でステップ突破（図解ヒントつき）",
+        action: { type: "stepup", tierId: "basic", stepNum: basicProg.currentStep },
+        done: false
+      };
+      analysisText =
+        "初級の " + STEP_SHORT_NAMES[basicProg.currentStep] + " があと " + rem + "問 です。図解を見ながら一気にクリアしよう！";
+    } else if (weakDom && weakDom.accuracy !== null && weakDom.accuracy < 80) {
+      if (weakDom.id === "area") {
+        task1 = {
+          id: "t1",
+          role: "メニュー1：弱点トレーニング",
+          title: "初級 Step 3（面積：平米・a・ha）",
+          sub: "正方形の図解ヒントを見ながら5問反復",
+          action: { type: "stepup", tierId: "basic", stepNum: 3 },
+          done: false
+        };
+      } else if (weakDom.id === "cubic_speed") {
+        task1 = {
+          id: "t1",
+          role: "メニュー1：弱点トレーニング",
+          title: "初級 Step 4（体積と容積：立方）",
+          sub: "3兄弟イラストを見ながら5問反復",
+          action: { type: "stepup", tierId: "basic", stepNum: 4 },
+          done: false
+        };
+      } else if (weakDom.id === "time") {
+        task1 = {
+          id: "t1",
+          role: "メニュー1：弱点トレーニング",
+          title: "実力テスト（時間集中・10問）",
+          sub: "60進法の時間変換を自力入力でチェック",
+          action: { type: "balance_test", domain: "time", count: 10, difficulty: "basic" },
+          done: false
+        };
+      } else {
+        task1 = {
+          id: "t1",
+          role: "メニュー1：弱点トレーニング",
+          title: "初級 Step 2（長さ・重さ・かさ）",
+          sub: "k＝1000倍定規を見ながら5問反復",
+          action: { type: "stepup", tierId: "basic", stepNum: 2 },
+          done: false
+        };
+      }
+      analysisText =
+        "いま一番のびしろがあるのは「" + weakDom.name + "」（正答率 " + weakDom.accuracy + "%）です。今日はここを図解ヒントで固めよう！";
+    } else if (basicNextUnfinished) {
+      task1 = {
+        id: "t1",
+        role: "メニュー1：基礎固め",
+        title: "初級 " + STEP_SHORT_NAMES[basicNextUnfinished],
+        sub: "常時ヒントつきで5問クリアを目指そう",
+        action: { type: "stepup", tierId: "basic", stepNum: basicNextUnfinished },
+        done: false
+      };
+      analysisText =
+        attemptedDomains.length === 0
+          ? "ようこそ！まずは図解ヒントつきの初級ステップから、気楽に5問だけやってみよう。"
+          : "いい調子です！まずは未クリアの初級 " + STEP_SHORT_NAMES[basicNextUnfinished] + " で土台を固めよう。";
+    } else if (stdNextUnfinished) {
+      task1 = {
+        id: "t1",
+        role: "メニュー1：レベルアップ",
+        title: "中級 " + STEP_SHORT_NAMES[stdNextUnfinished],
+        sub: "図解なしで小数や標準変換にチャレンジ",
+        action: { type: "stepup", tierId: "standard", stepNum: stdNextUnfinished },
+        done: false
+      };
+      analysisText =
+        "初級は全クリア済み！次はヒントなしの中級コースで「自分で解ける力」を試そう。";
+    } else {
+      const advStep = advProg.currentStep || 1;
+      task1 = {
+        id: "t1",
+        role: "メニュー1：応用トレーニング",
+        title: "上級 " + STEP_SHORT_NAMES[advStep],
+        sub: "0またぎ小数・複名数・水そう応用に挑戦",
+        action: { type: "stepup", tierId: "advanced", stepNum: advStep },
+        done: false
+      };
+      analysisText =
+        "素晴らしい実力です！今日は上級ステップと実戦チャレンジの2本立てで仕上げよう。";
+    }
+
+    /* タスク2（今日の本番・実戦チャレンジ：タスク1と重複させない） */
+    const sig1 = actionSignature(task1.action);
+    const candidates2 = [];
+
+    if (readyTroccoLv !== null) {
+      candidates2.push({
+        id: "t2",
+        role: "メニュー2：今日の本番",
+        title: "Lv." + readyTroccoLv + " トロッコステージに挑戦",
+        sub: "解放済みのトロッコ本番で線路を開通しよう",
+        action: { type: "trocco", levelId: readyTroccoLv },
+        done: false
+      });
+    }
+    if (readyBasicLv !== null) {
+      candidates2.push({
+        id: "t2",
+        role: "メニュー2：今日の本番",
+        title: "Lv." + readyBasicLv + " 基礎トレーニング",
+        sub: "90点以上でトロッコステージが解放されるよ",
+        action: { type: "basic", levelId: readyBasicLv },
+        done: false
+      });
+    }
+    if (weakDom && weakDom.accuracy !== null && weakDom.accuracy < 85) {
+      candidates2.push({
+        id: "t2",
+        role: "メニュー2：力だめし",
+        title: "実力テスト（" + weakDom.name + "集中・10問）",
+        sub: "ヒントなしでどこまで解けるかテスト",
+        action: { type: "balance_test", domain: weakDom.id, count: 10, difficulty: "standard" },
+        done: false
+      });
+    }
+    candidates2.push({
+      id: "t2",
+      role: "メニュー2：力だめし",
+      title: "バランス実力テスト（10問）",
+      sub: "苦手分野を中心に自力入力でチェック",
+      action: { type: "balance_test", domain: "auto", count: 10, difficulty: "standard" },
+      done: false
+    });
+    candidates2.push({
+      id: "t2",
+      role: "メニュー2：腕試し",
+      title: "最難関ステージ（1問チャレンジ）",
+      sub: "ヒント3段階つきで応用問題に挑戦",
+      action: { type: "challenge", category: "random" },
+      done: false
+    });
+
+    const task2 =
+      candidates2.find(function (c) { return actionSignature(c.action) !== sig1; }) ||
+      candidates2[candidates2.length - 1];
+
+    return {
+      date: dateKey,
+      subject: getTodayDisplayDate() + "のレッスン便（" + member.name + " さん宛）",
+      analysis: analysisText,
+      opened: false,
+      allDone: false,
+      bonusAwarded: false,
+      tasks: [task1, task2]
+    };
+  }
+
+  function ensureDailyForMember(member) {
+    const today = getTodayKey();
+    if (!member.daily || member.daily.date !== today) {
+      member.daily = createDailyState(today, (member.retryBox || []).length);
+    } else {
+      const curBox = (member.retryBox || []).length;
+      if (curBox > (member.daily.boxPeakCount || 0)) {
+        member.daily.boxPeakCount = curBox;
+      }
+    }
+    if (!member.daily.lessonMail || member.daily.lessonMail.date !== today) {
+      member.daily.lessonMail = generateDailyLessonMail(member, today);
+    }
+  }
+
+  function getLessonMail(member) {
+    const m = member || getActiveMember();
+    ensureDailyForMember(m);
+    return m.daily.lessonMail;
+  }
+
+  function markLessonMailOpened() {
+    const m = getActiveMember();
+    const mail = getLessonMail(m);
+    if (!mail.opened) {
+      mail.opened = true;
+      save();
+    }
+    return mail;
+  }
+
+  function isEventMatchingTask(taskAction, ev) {
+    if (!taskAction || !ev || taskAction.type !== ev.type) return false;
+    if (taskAction.type === "stepup") {
+      if (taskAction.tierId && ev.tierId && taskAction.tierId !== ev.tierId) return false;
+      if (taskAction.stepNum && ev.stepNum && Number(taskAction.stepNum) !== Number(ev.stepNum)) return false;
+      return true;
+    }
+    if (taskAction.type === "basic" || taskAction.type === "trocco") {
+      return Number(taskAction.levelId) === Number(ev.levelId);
+    }
+    if (taskAction.type === "balance_test") {
+      if (!taskAction.domain || taskAction.domain === "auto") return true;
+      return !ev.domain || ev.domain === "auto" || ev.domain === taskAction.domain;
+    }
+    return true;
+  }
+
+  function checkLessonMailCompletion(eventInfo) {
+    const m = getActiveMember();
+    const mail = getLessonMail(m);
+    if (!mail || !Array.isArray(mail.tasks)) {
+      return { taskCompleted: false, allCompleted: false, bonusCoins: 0, message: "" };
+    }
+
+    let newlyDoneTask = null;
+    mail.tasks.forEach(function (t) {
+      if (!t.done && isEventMatchingTask(t.action, eventInfo)) {
+        t.done = true;
+        newlyDoneTask = t;
+      }
+    });
+
+    if (!newlyDoneTask) {
+      return { taskCompleted: false, allCompleted: false, bonusCoins: 0, message: "" };
+    }
+
+    const allDoneNow = mail.tasks.every(function (t) { return t.done; });
+    let bonusCoins = 0;
+    let msg = "今日のレッスン便「" + newlyDoneTask.title + "」クリア！";
+
+    if (allDoneNow) {
+      mail.allDone = true;
+      if (!mail.bonusAwarded) {
+        mail.bonusAwarded = true;
+        bonusCoins = 20;
+        m.coins = (m.coins || 0) + bonusCoins;
+        msg = "今日のレッスン便コンプリート！完了スタンプ＆+20コイン獲得！";
+      }
+    }
+
+    save();
+    return {
+      taskCompleted: true,
+      allCompleted: allDoneNow,
+      bonusCoins: bonusCoins,
+      message: msg
+    };
   }
 
   function normalizeMember(raw, idx) {
@@ -264,18 +570,6 @@
     merged.settings = Object.assign({}, base.settings, raw.settings || {});
     ensureDailyForMember(merged);
     return merged;
-  }
-
-  function ensureDailyForMember(member) {
-    const today = getTodayKey();
-    if (!member.daily || member.daily.date !== today) {
-      member.daily = createDailyState(today, (member.retryBox || []).length);
-    } else {
-      const curBox = (member.retryBox || []).length;
-      if (curBox > (member.daily.boxPeakCount || 0)) {
-        member.daily.boxPeakCount = curBox;
-      }
-    }
   }
 
   function load() {
@@ -309,7 +603,7 @@
     try {
       global.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch (e) {
-      /* 容量制限等は無視 */
+      /* ignore */
     }
   }
 
@@ -340,6 +634,7 @@
     if (!clean) return null;
     const st = getStore();
     const m = createMember("member_" + Date.now(), clean);
+    ensureDailyForMember(m);
     st.members.push(m);
     st.activeMemberId = m.id;
     save();
@@ -351,6 +646,9 @@
     if (!clean) return false;
     const m = getActiveMember();
     m.name = clean;
+    if (m.daily && m.daily.lessonMail) {
+      m.daily.lessonMail.subject = getTodayDisplayDate() + "のレッスン便（" + m.name + " さん宛）";
+    }
     save();
     return true;
   }
@@ -378,7 +676,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     3D改造スタジオ：仮装着（ドラフト）の未購入コイン計算＆一括購入保存
+     3D改造スタジオ：仮装着コスト計算＆一括購入保存
      ---------------------------------------------------------------------- */
   function findCatalogItem(catKey, itemId) {
     const list = STUDIO_CATALOG[catKey] || [];
@@ -407,29 +705,20 @@
     checkItem("tone", draft.tone);
     checkItem("finish", draft.finish);
     checkItem("colors", draft.mainColor);
-    if (draft.tone === "two") {
-      checkItem("colors", draft.subColor);
-    }
+    if (draft.tone === "two") checkItem("colors", draft.subColor);
     checkItem("wheel", draft.wheel);
     checkItem("front", draft.front);
     checkItem("back", draft.back);
 
     const totalCost = toBuy.reduce(function (sum, it) { return sum + it.price; }, 0);
-    return {
-      totalCost: totalCost,
-      items: toBuy,
-      canAfford: (m.coins || 0) >= totalCost
-    };
+    return { totalCost: totalCost, items: toBuy, canAfford: (m.coins || 0) >= totalCost };
   }
 
   function commitStudioDraft(draft) {
     const m = getActiveMember();
     const calc = calcStudioDraftCost(draft, m);
     if (!calc.canAfford) {
-      return {
-        ok: false,
-        message: "コインが " + (calc.totalCost - (m.coins || 0)) + " 足りません。"
-      };
+      return { ok: false, message: "コインが " + (calc.totalCost - (m.coins || 0)) + " 足りません。" };
     }
 
     m.coins = (m.coins || 0) - calc.totalCost;
@@ -467,7 +756,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     ステップアップクラス途中セーブ・完走管理
+     ステップアップ途中セーブ・完走管理
      ---------------------------------------------------------------------- */
   function getStepUpProgress(tierId, member) {
     const m = member || getActiveMember();
@@ -955,6 +1244,9 @@
     deleteActiveMember: deleteActiveMember,
     setMuted: setMuted,
     updateSettings: updateSettings,
+    getLessonMail: getLessonMail,
+    markLessonMailOpened: markLessonMailOpened,
+    checkLessonMailCompletion: checkLessonMailCompletion,
     getDefaultStudioConfig: getDefaultStudioConfig,
     calcStudioDraftCost: calcStudioDraftCost,
     commitStudioDraft: commitStudioDraft,
