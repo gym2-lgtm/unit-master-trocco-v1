@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/main.js
    トロッコアドベンチャー：単位マスター
-   メインアプリケーション統括コントローラ（v3：ステップアップ＆すっきりUI版）
+   メインアプリケーション統括コントローラ（v4：改造スタジオ＆10秒図解カード版）
    ========================================================================== */
 
 (function (global) {
@@ -19,15 +19,12 @@
     none: "ルビ無"
   };
 
-  /* ホームタブ・フィルタ状態 */
-  let activeHomeTab = "stepup"; /* "stepup" | "trocco" | "test" | "mypage" */
-  let stepupFilterTier = "all"; /* "all" | "basic" | "standard" | "advanced" */
-  let troccoSubView = "levels"; /* "levels" | "map" */
+  let activeHomeTab = "stepup";
+  let stepupFilterTier = "all";
+  let troccoSubView = "levels";
 
   let activeSession = null;
   let lastLaunchAction = null;
-
-  /* ステップアップ連続20問の進行状態 */
   let stepUpRun = null;
 
   /* 2択トロッコ制御状態 */
@@ -44,7 +41,7 @@
 
   /* 自力入力ワーク制御状態 */
   let inputSessionActive = false;
-  let inputMode = ""; /* "stepup" | "balance_test" | "retry_box" | "retry_immediate" | "challenge" */
+  let inputMode = "";
   let currentInputQuestion = null;
   let inputState = { slots: [""], unit: "" };
   let focusedSlotIndex = 0;
@@ -71,18 +68,28 @@
     toastTimerId = global.setTimeout(function () { el.hidden = true; }, 2600);
   }
 
-  /* 画面切替：プレイ中は共通トップバーを隠して100dvhをフル活用、3Dはプレイ＆ガレージのみ */
+  /* 画面切替：プレイ中＆改造スタジオはフル画面化＋3Dモード自動切替 */
   function showScreen(id) {
     document.querySelectorAll(".screen").forEach(function (sec) {
       sec.hidden = sec.id !== id;
     });
     const isPlaying = id === "screen-play-trocco" || id === "screen-play-input";
-    const is3D = id === "screen-play-trocco" || id === "screen-garage";
+    const isStudio = id === "screen-garage";
+    const is3D = id === "screen-play-trocco" || isStudio;
+
     document.body.classList.toggle("is-playing", isPlaying);
+    document.body.classList.toggle("is-garage-studio", isStudio);
     document.body.classList.toggle("is-3d-active", is3D);
 
-    if (global.TroccoScene3D && typeof global.TroccoScene3D.setPaused === "function") {
-      global.TroccoScene3D.setPaused(!is3D);
+    if (global.TroccoScene3D) {
+      if (isStudio) {
+        global.TroccoScene3D.setMode("studio");
+      } else if (id === "screen-play-trocco") {
+        global.TroccoScene3D.setMode("play");
+      }
+      if (typeof global.TroccoScene3D.setPaused === "function") {
+        global.TroccoScene3D.setPaused(!is3D);
+      }
     }
     global.scrollTo(0, 0);
   }
@@ -222,10 +229,8 @@
     const m = global.UnitStore.getActiveMember();
     updateTopbarUI();
 
-    /* タブ1：ステップアップ */
     renderStepUpCards(m);
 
-    /* タブ2：トロッコステージ（1レベル1カードのすっきり白カード） */
     const levelListEl = document.getElementById("home-level-list");
     if (levelListEl && global.UnitData) {
       levelListEl.innerHTML = global.UnitData.LEVELS.map(function (lv) {
@@ -272,7 +277,6 @@
       global.UnitGarage.renderRouteMap(document.getElementById("home-route-map"), m);
     }
 
-    /* タブ3：テスト＆やり直しBOX＆最難関 */
     const boxCount = (m.retryBox || []).length;
     const retrySub = document.getElementById("home-retry-sub");
     const navBadge = document.getElementById("bnav-retry-badge");
@@ -294,7 +298,6 @@
       chCountEl.textContent = "ノーヒント制覇 " + cleared + " / 8 ｜ 手ほどきヒント3段階";
     }
 
-    /* タブ4：マイページ */
     const pillsEl = document.getElementById("home-member-pills");
     if (pillsEl) {
       pillsEl.innerHTML = st.members
@@ -378,7 +381,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     ステップアップクラス（連続20問・10秒つなぎカード・解説閉じ→数値替え類題再挑戦）
+     ステップアップクラス（10秒図解カード＋連続20問＋類題再チャレンジ）
      ---------------------------------------------------------------------- */
   function startStepUpCourse(tierId, forcedStepNum) {
     if (global.TroccoAudio) {
@@ -413,18 +416,21 @@
   function showStepUpBridgeCard(stepNum, reason) {
     const stepInfo = global.StepUpData.getStepInfo(stepNum);
     const tierDef = global.StepUpData.getTierById(stepUpRun.tierId);
+    const descEl = document.getElementById("briefing-desc");
+    const rulesEl = document.getElementById("briefing-rules-list");
 
     document.getElementById("briefing-badge").textContent =
-      tierDef.shortName + "コース ｜ " + (reason === "next" ? "Step " + (stepNum - 1) + " 突破！つぎへ進もう" : "10秒確認カード");
+      tierDef.shortName + " ｜ " + (reason === "next" ? "Step " + (stepNum - 1) + " 突破！つぎへ" : "10秒確認カード");
     document.getElementById("briefing-title").textContent = stepInfo.title;
-    document.getElementById("briefing-desc").textContent = stepInfo.lead;
-    document.getElementById("briefing-svg-wrap").innerHTML = global.UnitExplainer.renderStepUpBridgeHtml(stepNum);
-    document.getElementById("briefing-rules-list").innerHTML = stepInfo.rules
-      .map(function (r) { return "<li>" + global.GlossaryHelper.renderRuby(r) + "</li>"; })
-      .join("");
 
-    const startBtn = document.getElementById("btn-briefing-start");
-    startBtn.textContent = "Step " + stepNum + "（全5問）をスタート";
+    /* 言葉を並べる重複を排除し、具体例＋図解＋短い合言葉だけで見せる */
+    if (descEl) { descEl.textContent = ""; descEl.hidden = true; }
+    if (rulesEl) { rulesEl.innerHTML = ""; rulesEl.hidden = true; }
+
+    document.getElementById("briefing-svg-wrap").innerHTML =
+      global.UnitExplainer.renderStepUpBridgeHtml(stepNum, stepUpRun.tierId);
+
+    document.getElementById("btn-briefing-start").textContent = "Step " + stepNum + "（全5問）をスタート";
 
     briefingAction = function () {
       const q = global.StepUpData.generateQuestion(stepUpRun.tierId, stepUpRun.stepNum, stepUpRun.slotIndex, null);
@@ -446,7 +452,6 @@
     stepUpRun.slotIndex += 1;
 
     if (stepUpRun.slotIndex >= global.StepUpData.QUESTIONS_PER_STEP) {
-      /* 現ステップ5問を突破！ */
       global.UnitStore.markStepUpStepCleared(stepUpRun.tierId, stepUpRun.stepNum);
       if (global.TroccoAudio) global.TroccoAudio.playUnlock();
 
@@ -457,7 +462,6 @@
         inputSessionActive = false;
         showStepUpBridgeCard(stepUpRun.stepNum, "next");
       } else {
-        /* Step 4 まで全20問完走！ */
         inputSessionActive = false;
         const reward = global.UnitStore.recordStepUpCourseClear(stepUpRun.tierId);
         const total = stepUpRun.records.length;
@@ -497,7 +501,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     トロッコ用・出発前30秒確認ボード
+     トロッコ用・出発前確認ボード
      ---------------------------------------------------------------------- */
   function launchLevelWithBriefing(mode, levelId, skipBriefing) {
     if (global.TroccoAudio) {
@@ -509,13 +513,19 @@
 
     if (!skipBriefing && mode === "basic" && !acc.briefingSeen) {
       const lv = global.UnitData.getLevelById(levelId);
-      document.getElementById("briefing-badge").textContent = "出発前の30秒確認ボード";
-      document.getElementById("briefing-title").textContent = lv.name + "：出発前の3つの約束";
-      document.getElementById("briefing-desc").textContent = "この「単位の計算表」で動き方をイメージしてから出発しましょう。";
+      const descEl = document.getElementById("briefing-desc");
+      const rulesEl = document.getElementById("briefing-rules-list");
+
+      document.getElementById("briefing-badge").textContent = "出発前の確認ボード";
+      document.getElementById("briefing-title").textContent = lv.name;
+      if (descEl) { descEl.textContent = "下の計算表を確認して出発しよう。"; descEl.hidden = false; }
       document.getElementById("briefing-svg-wrap").innerHTML = global.UnitExplainer.renderBriefingTableHtml(levelId);
-      document.getElementById("briefing-rules-list").innerHTML = lv.briefingRules
-        .map(function (r) { return "<li>" + global.GlossaryHelper.renderRuby(r) + "</li>"; })
-        .join("");
+      if (rulesEl) {
+        rulesEl.hidden = false;
+        rulesEl.innerHTML = lv.briefingRules
+          .map(function (r) { return "<li>" + global.GlossaryHelper.renderRuby(r) + "</li>"; })
+          .join("");
+      }
       document.getElementById("btn-briefing-start").textContent = "わかった！出発する";
 
       briefingAction = function () {
@@ -530,7 +540,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     2択トロッコ画面の進行制御
+     2択トロッコ画面の進行制御（後方TPS視点で改造トロッコを表示）
      ---------------------------------------------------------------------- */
   function startTroccoSession(mode, levelId) {
     const m = global.UnitStore.getActiveMember();
@@ -546,6 +556,7 @@
     showScreen("screen-play-trocco");
 
     if (global.TroccoScene3D) {
+      global.TroccoScene3D.applyCustomization(m.garage.equipped);
       global.TroccoScene3D.setSelectedSide("center", false);
       global.TroccoScene3D.resetPosition();
       global.TroccoScene3D.setRunningState("running");
@@ -746,7 +757,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     自力入力ワーク画面（ステップアップ・実力テスト・やり直しBOX・最難関共通）
+     自力入力ワーク画面（ステップアップ・実力テスト・やり直しBOX・最難関）
      ---------------------------------------------------------------------- */
   function startBalanceTest() {
     if (global.TroccoAudio) { global.TroccoAudio.unlock(); global.TroccoAudio.playClick(); }
@@ -804,7 +815,6 @@
     inputState = { slots: new Array(fieldCount).fill(""), unit: "" };
     focusedSlotIndex = 0;
 
-    /* テンキードックを必ず再表示 */
     const dockEl = document.getElementById("input-dock");
     if (dockEl) dockEl.hidden = false;
 
@@ -992,7 +1002,6 @@
       return;
     }
 
-    /* 1. ステップアップクラス（正解で次へ／不正解なら解説表示→解説を閉じて数値替え類題再チャレンジ） */
     if (inputMode === "stepup" && stepUpRun) {
       const check = global.UnitQuiz.checkInputValues(q, inputState);
       if (check.isCorrect) {
@@ -1005,7 +1014,6 @@
         stepUpRun.retryCount += 1;
         inputAwaitingAction = true;
         if (global.TroccoAudio) global.TroccoAudio.playWrong();
-        /* 解説をスマホでも広々読めるようテンキーを一時的に隠す */
         const dockEl = document.getElementById("input-dock");
         if (dockEl) dockEl.hidden = true;
 
@@ -1033,7 +1041,6 @@
       return;
     }
 
-    /* 2. 最難関ステージ */
     if (inputMode === "challenge") {
       const check = global.UnitQuiz.checkInputValues(q, inputState);
       const usedHint = challengeHintStep > 0;
@@ -1095,7 +1102,6 @@
       return;
     }
 
-    /* 3. やり直しBOX・即時やり直し：1回目ミス時はヒント図を出して再入力チャンス */
     if ((inputMode === "retry_box" || inputMode === "retry_immediate") && inputAttemptCount === 0) {
       const preCheck = global.UnitQuiz.checkInputValues(q, inputState);
       if (!preCheck.isCorrect) {
@@ -1115,7 +1121,6 @@
       }
     }
 
-    /* 4. バランス実力テスト・やり直しBOXの本確定 */
     const res = global.UnitQuiz.commitInputAnswer(activeSession, inputState);
     global.UnitStore.recordQuestionAnswer(res.record.question, res.isCorrect, activeSession.mode);
 
@@ -1202,24 +1207,20 @@
   }
 
   /* ----------------------------------------------------------------------
-     ガレージ・計算表図鑑・設定・保護者管理・モーダル
+     3Dトロッコ改造スタジオ・図鑑・設定・保護者管理・モーダル
      ---------------------------------------------------------------------- */
   function openGarageScreen() {
     showScreen("screen-garage");
-    if (global.TroccoScene3D) {
-      global.TroccoScene3D.setRunningState("idle");
-      global.TroccoScene3D.setSelectedSide("center", false);
-    }
     const m = global.UnitStore.getActiveMember();
-    global.UnitGarage.renderGarageScreen(m, function (slot, itemId) {
-      const res = global.UnitStore.buyOrEquipGarageItem(slot, itemId);
-      if (res.ok) {
-        if (global.TroccoAudio) global.TroccoAudio.playUnlock();
+    global.UnitGarage.openStudio(m, {
+      onSaved: function () {
         applyProfileSettings();
-        if (slot === "spark" && global.TroccoScene3D) global.TroccoScene3D.triggerSparkBurst("center");
-        openGarageScreen();
-      }
-      showToast(res.message);
+      },
+      onExit: function () {
+        showScreen("screen-home");
+        renderHomeScreen();
+      },
+      onNotify: showToast
     });
   }
 
@@ -1379,7 +1380,6 @@
       showToast(next ? "音声を消音にしました。" : "音声をオンにしました。");
     };
 
-    /* 下部フローティングナビ */
     document.querySelectorAll(".bnav-btn[data-home-tab]").forEach(function (btn) {
       btn.onclick = function () {
         if (global.TroccoAudio) global.TroccoAudio.playClick();
@@ -1387,7 +1387,6 @@
       };
     });
 
-    /* ステップアップの級フィルタピル */
     const stepPills = document.getElementById("stepup-tier-pills");
     if (stepPills) {
       stepPills.onclick = function (ev) {
@@ -1401,7 +1400,6 @@
       };
     }
 
-    /* トロッコのサブピル（ステージ一覧／線路開通マップ） */
     const troccoPills = document.getElementById("trocco-sub-pills");
     if (troccoPills) {
       troccoPills.onclick = function (ev) {
@@ -1434,7 +1432,6 @@
       startChallengeStage(document.getElementById("challenge-cat-select").value || "random");
     };
 
-    /* 確認ボード＆10秒つなぎカード */
     document.getElementById("btn-briefing-back").onclick = function () {
       briefingAction = null;
       showScreen("screen-home");
@@ -1448,7 +1445,6 @@
       }
     };
 
-    /* 2択トロッコ操作 */
     document.getElementById("btn-route-left").onclick = function () { if (troccoActive) switchTroccoSide("left", true); };
     document.getElementById("btn-route-right").onclick = function () { if (troccoActive) switchTroccoSide("right", true); };
     document.getElementById("btn-trocco-commit").onclick = commitTroccoChoice;
@@ -1462,7 +1458,6 @@
       switchTroccoSide(ev.clientX >= global.innerWidth * 0.5 ? "right" : "left", true);
     });
 
-    /* 自力入力ワーク操作 */
     document.getElementById("btn-input-quit").onclick = function () {
       inputSessionActive = false;
       if (inputMode === "stepup" && stepUpRun) {
@@ -1521,11 +1516,6 @@
     document.querySelectorAll(".btn-back-home").forEach(function (b) {
       b.onclick = function () { showScreen("screen-home"); renderHomeScreen(); };
     });
-
-    document.getElementById("btn-garage-test-spark").onclick = function () {
-      if (global.TroccoAudio) global.TroccoAudio.playSwitch();
-      if (global.TroccoScene3D) global.TroccoScene3D.triggerSparkBurst("center");
-    };
 
     document.getElementById("btn-add-member").onclick = function () {
       const inp = document.getElementById("settings-new-member-input");
