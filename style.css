@@ -1171,3 +1171,47 @@ body:not(.is-3d-active) #trocco-canvas {
     font-size: 10px;
   }
 }
+/* ==========================================================================
+   v7 初級編：常時ヒント図解 ＆ スマホ幅フィット王道イラスト
+   ========================================================================== */
+.concept-svg-wrap {
+  width: 100%;
+  overflow: hidden;
+}
+
+.concept-svg {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  display: block;
+}
+
+.always-hint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.always-hint-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #92400e;
+}
+
+.always-hint-toggle {
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid #d97706;
+  background: #ffffff;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.always-hint-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
