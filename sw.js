@@ -4,7 +4,7 @@
    Service Worker（v4：3D改造スタジオ・後方TPS視点・10秒図解カード版）
    ========================================================================== */
 
-const CACHE_NAME = "unit-master-trocco-v5";
+const CACHE_NAME = "unit-master-trocco-v7";
 
 const CORE_ASSETS = [
   "./",
