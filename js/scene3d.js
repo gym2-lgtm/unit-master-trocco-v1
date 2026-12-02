@@ -1,18 +1,18 @@
 /* ==========================================================================
    js/scene3d.js
    トロッコアドベンチャー：単位マスター
-   Three.js 3Dエンジン（v5：スマホ縦画面の自動フィット＆後方TPS視点対応）
+   Three.js 3Dエンジン（v6：枠内独立ビューポート描画＆白飛び補正版）
    ========================================================================== */
 
 (function (global) {
   "use strict";
 
   const AREA_CONFIGS = {
-    1: { skyColor: 0x101622, fogColor: 0x141b29, fogDensity: 0.022, ambientColor: 0x5c6f8c, ambientIntensity: 0.95, dirColor: 0xffc478, dirIntensity: 1.25, accentColor: 0xff9800, hasRoof: true, hasLava: false, hasStars: false },
-    2: { skyColor: 0x4fa3e3, fogColor: 0x9fd0f5, fogDensity: 0.012, ambientColor: 0xaad0f0, ambientIntensity: 1.1, dirColor: 0xfff3d6, dirIntensity: 1.55, accentColor: 0xffb74d, hasRoof: false, hasLava: false, hasStars: false },
-    3: { skyColor: 0x1e3836, fogColor: 0x2b4f4b, fogDensity: 0.017, ambientColor: 0x76ad9f, ambientIntensity: 1.0, dirColor: 0xdff7e8, dirIntensity: 1.35, accentColor: 0x4dd0e1, hasRoof: false, hasLava: false, hasStars: false },
-    4: { skyColor: 0x260b07, fogColor: 0x3b120b, fogDensity: 0.02, ambientColor: 0x944132, ambientIntensity: 1.0, dirColor: 0xff7043, dirIntensity: 1.45, accentColor: 0xff3d00, hasRoof: false, hasLava: true, hasStars: false },
-    5: { skyColor: 0x050a1c, fogColor: 0x0a1538, fogDensity: 0.011, ambientColor: 0x6785ff, ambientIntensity: 1.05, dirColor: 0xc5d8ff, dirIntensity: 1.35, accentColor: 0x38bdf8, hasRoof: false, hasLava: false, hasStars: true }
+    1: { skyColor: 0x101622, fogColor: 0x141b29, fogDensity: 0.022, ambientColor: 0x5c6f8c, ambientIntensity: 0.9, dirColor: 0xffc478, dirIntensity: 1.2, accentColor: 0xff9800, hasRoof: true, hasLava: false, hasStars: false },
+    2: { skyColor: 0x4fa3e3, fogColor: 0x9fd0f5, fogDensity: 0.012, ambientColor: 0xaad0f0, ambientIntensity: 1.0, dirColor: 0xfff3d6, dirIntensity: 1.4, accentColor: 0xffb74d, hasRoof: false, hasLava: false, hasStars: false },
+    3: { skyColor: 0x1e3836, fogColor: 0x2b4f4b, fogDensity: 0.017, ambientColor: 0x76ad9f, ambientIntensity: 0.95, dirColor: 0xdff7e8, dirIntensity: 1.25, accentColor: 0x4dd0e1, hasRoof: false, hasLava: false, hasStars: false },
+    4: { skyColor: 0x260b07, fogColor: 0x3b120b, fogDensity: 0.02, ambientColor: 0x944132, ambientIntensity: 0.95, dirColor: 0xff7043, dirIntensity: 1.35, accentColor: 0xff3d00, hasRoof: false, hasLava: true, hasStars: false },
+    5: { skyColor: 0x050a1c, fogColor: 0x0a1538, fogDensity: 0.011, ambientColor: 0x6785ff, ambientIntensity: 1.0, dirColor: 0xc5d8ff, dirIntensity: 1.3, accentColor: 0x38bdf8, hasRoof: false, hasLava: false, hasStars: true }
   };
 
   const COLOR_HEX_MAP = {
@@ -36,12 +36,13 @@
     metallic: { roughness: 0.26, metalness: 0.82 }
   };
 
+  /* スタジオ視点プリセット（zoom: 1.0が全体フィット基準） */
   const STUDIO_PRESETS = {
-    body: { yaw: 0.72, pitch: 0.34, dist: 4.5 },
-    front: { yaw: 0.08, pitch: 0.22, dist: 3.9 },
-    side: { yaw: Math.PI * 0.5, pitch: 0.16, dist: 4.3 },
-    back: { yaw: Math.PI - 0.18, pitch: 0.28, dist: 4.1 },
-    other: { yaw: Math.PI * 0.42, pitch: 0.24, dist: 3.8 }
+    body: { yaw: 0.72, pitch: 0.28, zoom: 1.05 },
+    front: { yaw: 0.16, pitch: 0.18, zoom: 0.95 },
+    side: { yaw: Math.PI * 0.5, pitch: 0.14, zoom: 1.04 },
+    back: { yaw: Math.PI - 0.22, pitch: 0.24, zoom: 0.98 },
+    other: { yaw: Math.PI * 0.44, pitch: 0.18, zoom: 0.98 }
   };
 
   let canvas = null;
@@ -68,11 +69,10 @@
   /* スタジオカメラ状態 */
   let studioYaw = STUDIO_PRESETS.body.yaw;
   let studioPitch = STUDIO_PRESETS.body.pitch;
-  let studioDist = STUDIO_PRESETS.body.dist;
+  let studioZoom = STUDIO_PRESETS.body.zoom;
   let targetStudioYaw = STUDIO_PRESETS.body.yaw;
   let targetStudioPitch = STUDIO_PRESETS.body.pitch;
-  let targetStudioDist = STUDIO_PRESETS.body.dist;
-  let studioDistScale = 1.0;
+  let targetStudioZoom = STUDIO_PRESETS.body.zoom;
 
   let activeCustom = {
     tone: "one",
@@ -165,7 +165,7 @@
     c.height = 256;
     const ctx = c.getContext("2d");
     const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 120);
-    grad.addColorStop(0, "rgba(15, 23, 42, 0.34)");
+    grad.addColorStop(0, "rgba(15, 23, 42, 0.36)");
     grad.addColorStop(0.6, "rgba(15, 23, 42, 0.14)");
     grad.addColorStop(1, "rgba(15, 23, 42, 0)");
     ctx.fillStyle = grad;
@@ -204,10 +204,10 @@
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.0;
 
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(50, global.innerWidth / global.innerHeight, 0.1, 180);
+    camera = new THREE.PerspectiveCamera(46, global.innerWidth / global.innerHeight, 0.1, 180);
 
     setupLights();
     buildPlayWorld();
@@ -225,15 +225,15 @@
   }
 
   function setupLights() {
-    ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
+    ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
     scene.add(ambientLight);
 
-    dirLight = new THREE.DirectionalLight(0xfff6e5, 1.35);
+    dirLight = new THREE.DirectionalLight(0xfff6e5, 0.9);
     dirLight.position.set(10, 18, 12);
     scene.add(dirLight);
 
-    studioFillLight = new THREE.DirectionalLight(0xdbeafe, 0.75);
-    studioFillLight.position.set(-10, 8, -8);
+    studioFillLight = new THREE.DirectionalLight(0xdbeafe, 0.4);
+    studioFillLight.position.set(-10, 8, -10);
     studioFillLight.visible = false;
     scene.add(studioFillLight);
 
@@ -339,16 +339,16 @@
     scene.add(studioFloorGroup);
 
     const shadowDisc = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, 5.0),
+      new THREE.PlaneGeometry(4.0, 4.8),
       new THREE.MeshBasicMaterial({ map: createShadowDiscTexture(), transparent: true, depthWrite: false })
     );
     shadowDisc.rotation.x = -Math.PI / 2;
     shadowDisc.position.y = 0.01;
     studioFloorGroup.add(shadowDisc);
 
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.7 });
     [-0.64, 0.64].forEach(function (rx) {
-      const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 3.4), railMat);
+      const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 3.2), railMat);
       r.position.set(rx, 0.03, 0);
       studioFloorGroup.add(r);
     });
@@ -384,7 +384,7 @@
     seat.position.set(0, 1.08, 0.42);
     cartRoot.add(seat);
 
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.62 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.58 });
     const windShield = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.34, 0.06), glassMat);
     windShield.position.set(0, 1.32, -0.82);
     windShield.rotation.x = 0.35;
@@ -474,7 +474,7 @@
     clearGroup(frontGroup);
 
     const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.8 });
-    const glowWarm = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+    const glowWarm = new THREE.MeshBasicMaterial({ color: 0xfde047 });
     const glowWhite = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
 
     if (frontId === "twin_rally") {
@@ -666,51 +666,39 @@
     }
   }
 
-  /* #studio-viewport の実寸から中央合わせ＆スマホ縦画面の自動引きズームを計算 */
-  function updateStudioLayout() {
-    if (!camera || !renderer) return;
-    const w = global.innerWidth;
-    const h = global.innerHeight;
+  /* #studio-viewport の空き領域（ヘッダー下〜ボタン上）を毎フレーム正確に計算 */
+  function getStudioSubViewport(w, h) {
+    const vp = document.getElementById("studio-viewport");
+    const rect = vp ? vp.getBoundingClientRect() : null;
+    const isMobile = w <= 760;
 
-    if (currentMode === "studio") {
-      const vp = document.getElementById("studio-viewport");
-      const rect = vp ? vp.getBoundingClientRect() : null;
-      const isMobile = w <= 760;
-
-      if (rect && rect.width > 40 && rect.height > 40) {
-        const topPad = isMobile ? 42 : 56;
-        const bottomPad = isMobile ? 52 : 28;
-        const rightPad = isMobile ? 12 : 84;
-        const leftPad = 12;
-
-        const cx = rect.left + leftPad + (rect.width - leftPad - rightPad) * 0.5;
-        const cy = rect.top + topPad + (rect.height - topPad - bottomPad) * 0.5;
-        camera.setViewOffset(w, h, Math.round(w * 0.5 - cx), Math.round(h * 0.5 - cy), w, h);
-
-        const availW = Math.max(120, rect.width - leftPad - rightPad);
-        const availH = Math.max(110, rect.height - topPad - bottomPad);
-        const tanHalfFov = Math.tan((camera.fov * Math.PI) / 360);
-        const reqDistW = (3.1 * h) / (2 * tanHalfFov * availW);
-        const reqDistH = (2.25 * h) / (2 * tanHalfFov * availH);
-        const reqDist = Math.max(reqDistW, reqDistH);
-        studioDistScale = Math.max(1.0, reqDist / 4.4);
-      } else if (!isMobile) {
-        const panelW = Math.min(360, Math.round(w * 0.42));
-        camera.setViewOffset(w, h, -Math.round(panelW * 0.5), 0, w, h);
-        studioDistScale = 1.0;
-      } else {
-        camera.setViewOffset(w, h, 0, Math.round(h * 0.27), w, h);
-        studioDistScale = 1.95;
-      }
-    } else {
-      camera.clearViewOffset();
-      studioDistScale = 1.0;
+    if (!rect || rect.width < 40 || rect.height < 40) {
+      return isMobile
+        ? { x: 0, y: Math.round(h * 0.57), w: w, h: Math.round(h * 0.35) }
+        : { x: Math.min(360, Math.round(w * 0.42)), y: 60, w: Math.max(200, w - 360), h: Math.max(200, h - 120) };
     }
+
+    const topPad = isMobile ? 46 : 64;
+    const bottomPad = isMobile ? 48 : 34;
+    const leftPad = isMobile ? 6 : 16;
+    const rightPad = isMobile ? 6 : 82;
+
+    const areaLeft = rect.left + leftPad;
+    const areaTop = rect.top + topPad;
+    const areaW = Math.max(120, rect.width - leftPad - rightPad);
+    const areaH = Math.max(100, rect.height - topPad - bottomPad);
+
+    return {
+      x: Math.round(areaLeft),
+      y: Math.round(h - (areaTop + areaH)), /* WebGLは左下原点 */
+      w: Math.round(areaW),
+      h: Math.round(areaH)
+    };
   }
 
   function setMode(mode) {
     currentMode = mode === "studio" ? "studio" : "play";
-    if (!scene) return;
+    if (!scene || !camera) return;
 
     const isStudio = currentMode === "studio";
     if (playWorldGroup) playWorldGroup.visible = !isStudio;
@@ -721,40 +709,47 @@
     if (sparkSystem) sparkSystem.visible = !isStudio;
 
     if (isStudio) {
+      camera.fov = 40;
       scene.background = new THREE.Color(0xf8fafc);
       scene.fog = null;
-      if (ambientLight) { ambientLight.color.setHex(0xffffff); ambientLight.intensity = 1.05; }
-      if (dirLight) { dirLight.color.setHex(0xffffff); dirLight.intensity = 1.15; }
+      /* 白飛びを防いで車体の色・質感をくっきり出すスタジオ照明 */
+      if (ambientLight) { ambientLight.color.setHex(0xffffff); ambientLight.intensity = 0.56; }
+      if (dirLight) { dirLight.color.setHex(0xffffff); dirLight.intensity = 0.88; }
+      if (studioFillLight) { studioFillLight.color.setHex(0xe0f2fe); studioFillLight.intensity = 0.36; }
+      if (renderer) renderer.toneMappingExposure = 0.98;
       if (cartRoot) {
         cartRoot.position.set(0, 0, 0);
         cartRoot.rotation.set(0, 0, 0);
       }
       setStudioAngle("body", true);
-      updateStudioLayout();
-      global.requestAnimationFrame(updateStudioLayout);
     } else {
+      camera.fov = 52;
+      if (renderer) {
+        renderer.setScissorTest(false);
+        renderer.toneMappingExposure = 1.1;
+      }
       setArea(currentArea);
       resetPosition();
-      updateStudioLayout();
     }
+    handleResize();
   }
 
   function setStudioAngle(presetKey, instant) {
     const p = STUDIO_PRESETS[presetKey] || STUDIO_PRESETS.body;
     targetStudioYaw = p.yaw;
     targetStudioPitch = p.pitch;
-    targetStudioDist = p.dist;
+    targetStudioZoom = p.zoom;
     if (instant) {
       studioYaw = p.yaw;
       studioPitch = p.pitch;
-      studioDist = p.dist;
+      studioZoom = p.zoom;
     }
   }
 
   function rotateStudio(deltaX, deltaY) {
     if (currentMode !== "studio") return;
     targetStudioYaw -= deltaX * 0.01;
-    targetStudioPitch = Math.max(0.06, Math.min(1.05, targetStudioPitch + deltaY * 0.008));
+    targetStudioPitch = Math.max(0.06, Math.min(1.02, targetStudioPitch + deltaY * 0.008));
   }
 
   function setPaused(paused) {
@@ -847,10 +842,11 @@
 
   function handleResize() {
     if (!renderer || !camera) return;
-    camera.aspect = global.innerWidth / global.innerHeight;
-    camera.updateProjectionMatrix();
     setQuality(currentQuality);
-    updateStudioLayout();
+    if (currentMode === "play") {
+      camera.aspect = global.innerWidth / global.innerHeight;
+      camera.updateProjectionMatrix();
+    }
   }
 
   function animate(now) {
@@ -873,22 +869,48 @@
       cartSubMat.color.setHSL(((elapsedTotal * 0.22) + 0.33) % 1, 0.82, 0.5);
     }
 
+    const w = global.innerWidth;
+    const h = global.innerHeight;
+
     if (currentMode === "studio") {
       studioYaw += (targetStudioYaw - studioYaw) * Math.min(1, dt * 8.5);
       studioPitch += (targetStudioPitch - studioPitch) * Math.min(1, dt * 8.5);
-      studioDist += (targetStudioDist - studioDist) * Math.min(1, dt * 8.5);
+      studioZoom += (targetStudioZoom - studioZoom) * Math.min(1, dt * 8.5);
 
-      const effDist = studioDist * studioDistScale;
-      const lookY = 0.86;
+      /* キャンバス全体を白スタジオ色でクリア */
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, w, h);
+      renderer.setClearColor(0xf8fafc, 1);
+      renderer.clear();
+
+      /* 空き枠のアスペクト比からトロッコ全体が綺麗に収まる距離を自動算出 */
+      const sub = getStudioSubViewport(w, h);
+      const subAspect = sub.w / Math.max(1, sub.h);
+      camera.aspect = subAspect;
+      camera.updateProjectionMatrix();
+
+      const tanHalfV = Math.tan((camera.fov * Math.PI) / 360);
+      const fitHeightDist = 1.68 / tanHalfV;
+      const fitWidthDist = 1.85 / (tanHalfV * subAspect);
+      const effDist = Math.max(fitHeightDist, fitWidthDist) * studioZoom;
+
+      const lookY = 0.82;
       const cx = Math.sin(studioYaw) * Math.cos(studioPitch) * effDist;
       const cy = lookY + Math.sin(studioPitch) * effDist;
       const cz = -Math.cos(studioYaw) * Math.cos(studioPitch) * effDist;
       camera.position.set(cx, cy, cz);
       camera.lookAt(0, lookY, 0);
 
+      renderer.setViewport(sub.x, sub.y, sub.w, sub.h);
+      renderer.setScissor(sub.x, sub.y, sub.w, sub.h);
+      renderer.setScissorTest(true);
       renderer.render(scene, camera);
       return;
     }
+
+    /* プレイモード（後方TPS視点・フル画面描画） */
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, w, h);
 
     let forwardSpeed = 14.5;
     if (runningState === "detour") forwardSpeed = 18.5;
@@ -910,8 +932,8 @@
     if (starField && starField.visible) starField.rotation.z += dt * 0.025;
 
     const wheelSpin = forwardSpeed * dt * 2.4;
-    for (let w = 0; w < wheelNodes.length; w++) {
-      wheelNodes[w].rotation.x -= wheelSpin;
+    for (let wIdx = 0; wIdx < wheelNodes.length; wIdx++) {
+      wheelNodes[wIdx].rotation.x -= wheelSpin;
     }
 
     const prevX = currentX;
@@ -930,7 +952,7 @@
       shakeY = Math.sin(elapsedTotal * 26) * 0.015;
     }
 
-    if (runningState === "falling") {
+   if (runningState === "falling") {
       fallTimer += dt;
       if (fallTimer < 0.45) {
         cartY = 0.24 + Math.sin((fallTimer / 0.45) * Math.PI) * 0.5;
@@ -982,7 +1004,6 @@
     setMode: setMode,
     setStudioAngle: setStudioAngle,
     rotateStudio: rotateStudio,
-    updateStudioLayout: updateStudioLayout,
     setQuality: setQuality,
     setArea: setArea,
     setSelectedSide: setSelectedSide,
