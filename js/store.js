@@ -1,8 +1,8 @@
 /* ==========================================================================
    js/store.js
    トロッコアドベンチャー：単位マスター
-   複数プロフィール・進捗ロック・苦手スコア・コイン上限・学習スタンプ・
-   ごほうびチケット・3Dガレージ・保護者管理（暗証番号 1192296）永続化モジュール
+   複数プロフィール・進捗ロック・ステップアップ途中セーブ・苦手スコア・
+   コイン上限・学習スタンプ・ごほうびチケット・3Dガレージ・保護者管理（1192296）
    ========================================================================== */
 
 (function (global) {
@@ -11,7 +11,6 @@
   const STORAGE_KEY = "unit_master_trocco_save_v1";
   const PARENT_PIN = "1192296";
 
-  /* 3Dトロッコガレージ パーツ定義（Lv.1クリアで即1つ買える価格帯） */
   const GARAGE_CATALOG = {
     body: [
       { id: "red", name: "クラシックレッド", price: 0, hex: "#d84315", desc: "初期装備の標準トロッコ車体" },
@@ -56,7 +55,7 @@
       missions: [
         {
           id: "m_play_basic_or_trocco",
-          title: "基礎またはトロッコを1回プレイしよう",
+          title: "ステップアップまたはトロッコを1回プレイしよう",
           target: 1,
           progress: 0,
           rewardCoins: 25,
@@ -64,7 +63,7 @@
         },
         {
           id: "m_weak_correct_3",
-          title: "実力テスト・やり直しBOXで3問正解しよう",
+          title: "自力入力（ステップ・テスト・BOX）で3問正解しよう",
           target: 3,
           progress: 0,
           rewardCoins: 25,
@@ -79,6 +78,25 @@
           done: false
         }
       ]
+    };
+  }
+
+  function createDefaultStepUpTier() {
+    return {
+      currentStep: 1,
+      currentIndexInStep: 0,
+      completedSteps: [false, false, false, false],
+      cleared: false,
+      coinAwarded: false,
+      clearCount: 0
+    };
+  }
+
+  function createDefaultStepUp() {
+    return {
+      basic: createDefaultStepUpTier(),
+      standard: createDefaultStepUpTier(),
+      advanced: createDefaultStepUpTier()
     };
   }
 
@@ -102,6 +120,7 @@
       stamps: 0,
       totalStampsEarned: 0,
       levels: levels,
+      stepup: createDefaultStepUp(),
       parentOverrides: { "1": false, "2": false, "3": false, "4": false, "5": false, "6": false },
       patternStats: {},
       challengeStats: {},
@@ -141,6 +160,15 @@
       const key = String(lv);
       merged.levels[key] = Object.assign({}, base.levels[key], merged.levels[key] || {});
     }
+    merged.stepup = createDefaultStepUp();
+    ["basic", "standard", "advanced"].forEach(function (tid) {
+      if (raw.stepup && raw.stepup[tid]) {
+        merged.stepup[tid] = Object.assign({}, createDefaultStepUpTier(), raw.stepup[tid]);
+        if (!Array.isArray(merged.stepup[tid].completedSteps) || merged.stepup[tid].completedSteps.length !== 4) {
+          merged.stepup[tid].completedSteps = [false, false, false, false];
+        }
+      }
+    });
     merged.parentOverrides = Object.assign({}, base.parentOverrides, raw.parentOverrides || {});
     merged.patternStats = raw.patternStats && typeof raw.patternStats === "object" ? raw.patternStats : {};
     merged.challengeStats = raw.challengeStats && typeof raw.challengeStats === "object" ? raw.challengeStats : {};
@@ -266,6 +294,73 @@
   }
 
   /* ----------------------------------------------------------------------
+     ステップアップクラス途中セーブ・完走管理
+     ---------------------------------------------------------------------- */
+  function getStepUpProgress(tierId, member) {
+    const m = member || getActiveMember();
+    if (!m.stepup) m.stepup = createDefaultStepUp();
+    if (!m.stepup[tierId]) m.stepup[tierId] = createDefaultStepUpTier();
+    return m.stepup[tierId];
+  }
+
+  function saveStepUpPosition(tierId, stepNum, indexInStep) {
+    const m = getActiveMember();
+    const p = getStepUpProgress(tierId, m);
+    p.currentStep = Math.max(1, Math.min(4, Number(stepNum) || 1));
+    p.currentIndexInStep = Math.max(0, Math.min(4, Number(indexInStep) || 0));
+    save();
+  }
+
+  function markStepUpStepCleared(tierId, stepNum) {
+    const m = getActiveMember();
+    const p = getStepUpProgress(tierId, m);
+    const idx = Math.max(0, Math.min(3, (Number(stepNum) || 1) - 1));
+    p.completedSteps[idx] = true;
+    const mr = progressMission(m, "m_play_basic_or_trocco", 1);
+    save();
+    return { coinsGained: mr.coins, stampsGained: mr.stamps, missionDone: mr.newlyDone };
+  }
+
+  function recordStepUpCourseClear(tierId) {
+    const m = getActiveMember();
+    const p = getStepUpProgress(tierId, m);
+    p.completedSteps = [true, true, true, true];
+    p.cleared = true;
+    p.clearCount = (p.clearCount || 0) + 1;
+    p.currentStep = 1;
+    p.currentIndexInStep = 0;
+
+    let coinsGained = 0;
+    let stampsGained = 0;
+    const notes = [];
+
+    const tierDef = global.StepUpData ? global.StepUpData.getTierById(tierId) : { name: tierId, rewardCoins: 60 };
+    if (!p.coinAwarded) {
+      p.coinAwarded = true;
+      const rw = tierDef.rewardCoins || 60;
+      m.coins = (m.coins || 0) + rw;
+      coinsGained += rw;
+      notes.push("ステップアップ「" + tierDef.name + "」初回完走ボーナス：+" + rw + "コイン");
+    }
+
+    const mr = progressMission(m, "m_play_basic_or_trocco", 1);
+    coinsGained += mr.coins;
+    stampsGained += mr.stamps;
+    if (mr.newlyDone) notes.push("今日のミッション達成：+" + mr.coins + "コイン");
+
+    save();
+    return { coinsGained: coinsGained, stampsGained: stampsGained, notes: notes };
+  }
+
+  function resetStepUpPosition(tierId, startStep) {
+    const m = getActiveMember();
+    const p = getStepUpProgress(tierId, m);
+    p.currentStep = Math.max(1, Math.min(4, Number(startStep) || 1));
+    p.currentIndexInStep = 0;
+    save();
+  }
+
+  /* ----------------------------------------------------------------------
      レベル解放判定（基礎90点以上 → トロッコ解放 → クリアで次レベル解放）
      ---------------------------------------------------------------------- */
   function getLevelAccess(member, levelId) {
@@ -322,7 +417,6 @@
 
   function addToRetryBox(member, question, sourceMode) {
     if (!question || !question.promptMain) return false;
-    /* 同一問題文の重複登録は避ける（最大40件） */
     const exists = member.retryBox.some(function (item) {
       return item.question && item.question.promptMain === question.promptMain;
     });
@@ -353,7 +447,6 @@
     let allClearBonusStamp = 0;
     if (removed && m.retryBox.length === 0) {
       ensureDailyForMember(m);
-      /* マッチポンプ防止：当日3問以上入っていたBOXを全撤去した場合のみ1日1回スタンプ付与 */
       if (!m.daily.boxClearClaimed && (m.daily.boxPeakCount || 0) >= 3) {
         const added = awardDailyStamp(m, 1);
         if (added > 0) {
@@ -398,9 +491,6 @@
     return { coins: 0, stamps: 0, newlyDone: false };
   }
 
-  /**
-   * 1問回答の記録（苦手スコア・スタンプ・やり直しBOX・パターン初回コイン）
-   */
   function recordQuestionAnswer(question, isCorrect, mode) {
     const m = getActiveMember();
     let coinsGained = 0;
@@ -408,7 +498,7 @@
     let addedToBox = false;
     const notes = [];
 
-    if (question && question.patternId && !question.isChallenge) {
+    if (question && question.patternId && !question.isChallenge && !question.isStepUp) {
       const st = getPatternStat(m, question.patternId);
       st.attempts += 1;
       if (isCorrect) {
@@ -419,7 +509,6 @@
         if (mode === "balance_test" || mode === "retry_box" || mode === "retry_immediate") {
           st.stamps.input = true;
         }
-        /* パターン初制覇コイン（1パターン10コイン・各レベル上限80コイン） */
         if (!st.coinAwarded && (st.stamps.trocco || st.stamps.input || st.streak >= 2)) {
           st.coinAwarded = true;
           m.coins += 10;
@@ -432,7 +521,6 @@
           addedToBox = addToRetryBox(m, question, "balance_test");
         } else if (mode === "basic" || mode === "trocco") {
           st.twoChoiceWrongCount = (st.twoChoiceWrongCount || 0) + 1;
-          /* 2択で同じパターンを2回間違えたら自動でBOXへ送致 */
           if (st.twoChoiceWrongCount >= 2) {
             st.twoChoiceWrongCount = 0;
             addedToBox = addToRetryBox(m, question, mode);
@@ -441,7 +529,7 @@
       }
     }
 
-    if (isCorrect && (mode === "balance_test" || mode === "retry_box" || mode === "retry_immediate")) {
+    if (isCorrect && (mode === "balance_test" || mode === "retry_box" || mode === "retry_immediate" || mode === "stepup")) {
       const mr = progressMission(m, "m_weak_correct_3", 1);
       coinsGained += mr.coins;
       stampsGained += mr.stamps;
@@ -452,9 +540,6 @@
     return { coinsGained: coinsGained, stampsGained: stampsGained, addedToBox: addedToBox, notes: notes };
   }
 
-  /**
-   * セッション終了時の報酬・ロック解除・ミッション更新
-   */
   function recordSessionFinish(session) {
     const m = getActiveMember();
     const total = Math.max(1, session.totalCount || 1);
@@ -499,7 +584,6 @@
       stampsGained += mr.stamps;
       if (mr.newlyDone) notes.push("今日のミッション達成：+" + mr.coins + "コイン");
 
-      /* ライフ2制（1ミスまでセーフ）で完走かつ90点以上ならクリア */
       if (!session.fellOut && scorePct >= 90) {
         const wasCleared = lv.troccoCleared;
         lv.troccoCleared = true;
@@ -536,9 +620,6 @@
     };
   }
 
-  /**
-   * 最難関ステージの1問解答記録（ノーヒント初クリア50コイン）
-   */
   function recordChallengeResult(categoryId, isCorrect, usedHint) {
     const m = getActiveMember();
     let coinsGained = 0;
@@ -574,9 +655,6 @@
     return { coinsGained: coinsGained, stampsGained: stampsGained, notes: notes };
   }
 
-  /* ----------------------------------------------------------------------
-     ガレージ購入＆装備
-     ---------------------------------------------------------------------- */
   function buyOrEquipGarageItem(slot, itemId) {
     const m = getActiveMember();
     const list = GARAGE_CATALOG[slot];
@@ -604,9 +682,6 @@
     return { ok: true, action: "bought", message: "「" + item.name + "」を購入して装備しました！" };
   }
 
-  /* ----------------------------------------------------------------------
-     保護者管理（暗証番号・個別解放・ごほうびチケット・バックアップ）
-     ---------------------------------------------------------------------- */
   function verifyParentPin(pinStr) {
     return String(pinStr || "") === PARENT_PIN;
   }
@@ -687,7 +762,6 @@
     }
   }
 
-  /* 6分野ごとの苦手カルテ集計 */
   function computeDomainSummary(member) {
     const m = member || getActiveMember();
     const domains = global.UnitData ? global.UnitData.DOMAINS : [];
@@ -738,6 +812,11 @@
     deleteActiveMember: deleteActiveMember,
     setMuted: setMuted,
     updateSettings: updateSettings,
+    getStepUpProgress: getStepUpProgress,
+    saveStepUpPosition: saveStepUpPosition,
+    markStepUpStepCleared: markStepUpStepCleared,
+    recordStepUpCourseClear: recordStepUpCourseClear,
+    resetStepUpPosition: resetStepUpPosition,
     getLevelAccess: getLevelAccess,
     markBriefingSeen: markBriefingSeen,
     getPatternStat: getPatternStat,
