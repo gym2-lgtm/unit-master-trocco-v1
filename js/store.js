@@ -1,8 +1,8 @@
 /* ==========================================================================
    js/store.js
    トロッコアドベンチャー：単位マスター
-   複数プロフィール・進捗ロック・ステップアップ途中セーブ・苦手スコア・
-   コイン上限・学習スタンプ・ごほうびチケット・3Dガレージ・保護者管理（1192296）
+   複数プロフィール・進捗ロック・ステップアップ途中セーブ・
+   3D改造スタジオ（仮装着＆一括購入）・学習スタンプ・保護者管理（1192296）
    ========================================================================== */
 
 (function (global) {
@@ -11,26 +11,49 @@
   const STORAGE_KEY = "unit_master_trocco_save_v1";
   const PARENT_PIN = "1192296";
 
-  const GARAGE_CATALOG = {
-    body: [
-      { id: "red", name: "クラシックレッド", price: 0, hex: "#d84315", desc: "初期装備の標準トロッコ車体" },
-      { id: "blue", name: "メタリックブルー", price: 120, hex: "#1d4ed8", desc: "疾走感あふれる鮮やかな青" },
-      { id: "emerald", name: "エメラルドグリーン", price: 180, hex: "#059669", desc: "渓谷や遺跡に映える深い緑" },
-      { id: "black", name: "ステルスブラック", price: 260, hex: "#1e293b", desc: "金トリムが際立つ漆黒ボディ" },
-      { id: "gold", name: "チャンピオンゴールド", price: 400, hex: "#eab308", desc: "単位マスターの証・黄金車体" },
-      { id: "rainbow", name: "プリズムレインボー", price: 600, hex: "linear-gradient(90deg,#ef4444,#eab308,#22c55e,#3b82f6,#a855f7)", desc: "走行中に虹色に輝き続ける特別車体" }
+  /* 3Dトロッコ改造スタジオ カタログ */
+  const STUDIO_CATALOG = {
+    tone: [
+      { id: "one", name: "ONE TONE（単色）", price: 0, desc: "車体全体を1色でシンプルに塗装" },
+      { id: "two", name: "TWO TONE（ツートン）", price: 100, desc: "車体の上下を2色で塗り分け" }
     ],
-    spark: [
-      { id: "yellow", name: "標準スパーク", price: 0, hex: "#ffd54f", desc: "鉄レールの標準的な金色火花" },
-      { id: "lightning", name: "青白い稲妻", price: 150, hex: "#38bdf8", desc: "ポイント切替で鋭い青い閃光" },
-      { id: "flame", name: "紅蓮の炎", price: 250, hex: "#f97316", desc: "激しいオレンジ〜真紅の火花" },
-      { id: "rainbow", name: "虹色スパーク", price: 450, hex: "linear-gradient(90deg,#f43f5e,#f59e0b,#10b981,#3b82f6)", desc: "七色に弾け飛ぶスペシャル火花" }
+    finish: [
+      { id: "matte", name: "マット", price: 0, desc: "落ち着いたツヤ消し塗装" },
+      { id: "gloss", name: "ツヤあり", price: 60, desc: "光を反射するピカピカ塗装" },
+      { id: "metallic", name: "メタリック", price: 120, desc: "金属の輝きが際立つ高級塗装" }
     ],
-    light: [
-      { id: "warm", name: "標準ウォーム", price: 0, hex: "#fff4cc", desc: "洞窟を照らすあたたかい前照灯" },
-      { id: "ice", name: "アイスブルー", price: 120, hex: "#bae6fd", desc: "澄みきったクールな青白ライト" },
-      { id: "gold", name: "ゴールドビーム", price: 220, hex: "#fde047", desc: "まばゆく広がる黄金ライト" },
-      { id: "laser", name: "レーザーホワイト", price: 350, hex: "#ffffff", desc: "遠くまでくっきり照らす超高輝度" }
+    colors: [
+      { id: "red", name: "レッド", hex: "#c62828", price: 0 },
+      { id: "slate", name: "スレート", hex: "#546e7a", price: 0 },
+      { id: "ivory", name: "アイボリー", hex: "#ece7d8", price: 0 },
+      { id: "blue", name: "ブルー", hex: "#1565c0", price: 80 },
+      { id: "emerald", name: "グリーン", hex: "#047857", price: 80 },
+      { id: "yellow", name: "イエロー", hex: "#eab308", price: 100 },
+      { id: "black", name: "ブラック", hex: "#1e293b", price: 120 },
+      { id: "orange", name: "オレンジ", hex: "#ea580c", price: 100 },
+      { id: "purple", name: "パープル", hex: "#6d28d9", price: 120 },
+      { id: "sky", name: "スカイ", hex: "#0284c7", price: 100 },
+      { id: "gold", name: "ゴールド", hex: "#d4af37", price: 220 },
+      { id: "rainbow", name: "レインボー", hex: "linear-gradient(135deg,#ef4444,#eab308,#22c55e,#3b82f6,#a855f7)", price: 350 }
+    ],
+    wheel: [
+      { id: "steel", name: "標準スチール車輪", price: 0, desc: "鉱山トロッコの定番鉄車輪" },
+      { id: "gold_spoke", name: "ゴールドスポーク", price: 120, desc: "金色のスポークが回転して映える" },
+      { id: "offroad", name: "極太オフロード", price: 160, desc: "迫力のワイド車輪＆強化ハブ" },
+      { id: "neon_rim", name: "発光ネオンリム", price: 220, desc: "暗闇の洞窟で青白く光るリム" }
+    ],
+    front: [
+      { id: "single", name: "標準1灯ライト", price: 0, desc: "クラシカルな丸目シングルライト" },
+      { id: "twin_rally", name: "2連丸目ラリーライト", price: 100, desc: "冒険感あふれるツインヘッドライト" },
+      { id: "led_bar", name: "横長LEDライトバー", price: 150, desc: "白く明るく照らす最新ワイドバー" },
+      { id: "cowcatcher", name: "鉄骨バンパー＆排障器", price: 200, desc: "機関車風の重厚なフロントガード" }
+    ],
+    back: [
+      { id: "none", name: "標準リア", price: 0, desc: "すっきりシンプルな標準後部" },
+      { id: "wing", name: "レーシング・リアウイング", price: 180, desc: "高速走行で映える大型スポイラー" },
+      { id: "muffler", name: "ツイン・ジェットマフラー", price: 200, desc: "迫力の2本出しリアマフラー" },
+      { id: "carrier", name: "ルーフキャリア＆宝箱", price: 220, desc: "荷台ラックに冒険ギアを搭載" },
+      { id: "full_aero", name: "フルカスタム（ウイング＋マフラー）", price: 320, desc: "ウイングと2本出しマフラーの最強仕様" }
     ]
   };
 
@@ -100,6 +123,30 @@
     };
   }
 
+  function getDefaultStudioConfig() {
+    return {
+      tone: "one",
+      mainColor: "red",
+      subColor: "ivory",
+      finish: "matte",
+      wheel: "steel",
+      front: "single",
+      back: "none",
+      number: "01"
+    };
+  }
+
+  function createDefaultStudioOwned() {
+    return {
+      tone: ["one"],
+      finish: ["matte"],
+      colors: ["red", "slate", "ivory"],
+      wheel: ["steel"],
+      front: ["single"],
+      back: ["none"]
+    };
+  }
+
   function createMember(id, name) {
     const levels = {};
     for (let lv = 1; lv <= 6; lv++) {
@@ -126,10 +173,8 @@
       challengeStats: {},
       retryBox: [],
       garage: {
-        ownedBodies: ["red"],
-        ownedSparks: ["yellow"],
-        ownedLights: ["warm"],
-        equipped: { body: "red", spark: "yellow", light: "warm" }
+        owned: createDefaultStudioOwned(),
+        equipped: getDefaultStudioConfig()
       },
       tickets: [],
       redeemedHistory: [],
@@ -145,11 +190,51 @@
   function createDefaultStore() {
     const m1 = createMember("member_1", "プレイヤー1");
     return {
-      version: 1,
+      version: 2,
       activeMemberId: m1.id,
       muted: false,
       members: [m1]
     };
+  }
+
+  function uniqueList(arr) {
+    const out = [];
+    (arr || []).forEach(function (v) {
+      if (v && out.indexOf(v) === -1) out.push(v);
+    });
+    return out;
+  }
+
+  function normalizeGarage(rawGarage) {
+    const owned = createDefaultStudioOwned();
+    const equipped = getDefaultStudioConfig();
+
+    if (rawGarage && rawGarage.owned) {
+      ["tone", "finish", "colors", "wheel", "front", "back"].forEach(function (k) {
+        if (Array.isArray(rawGarage.owned[k])) {
+          owned[k] = uniqueList(owned[k].concat(rawGarage.owned[k]));
+        }
+      });
+    }
+
+    /* 旧バージョン（ownedBodies / equipped.body）からの自動引き継ぎ */
+    if (rawGarage && Array.isArray(rawGarage.ownedBodies)) {
+      owned.colors = uniqueList(owned.colors.concat(rawGarage.ownedBodies));
+    }
+    if (rawGarage && rawGarage.equipped) {
+      const eq = rawGarage.equipped;
+      if (eq.body && !eq.mainColor) equipped.mainColor = eq.body;
+      if (eq.tone) equipped.tone = eq.tone;
+      if (eq.mainColor) equipped.mainColor = eq.mainColor;
+      if (eq.subColor) equipped.subColor = eq.subColor;
+      if (eq.finish) equipped.finish = eq.finish;
+      if (eq.wheel) equipped.wheel = eq.wheel;
+      if (eq.front) equipped.front = eq.front;
+      if (eq.back) equipped.back = eq.back;
+      if (typeof eq.number === "string") equipped.number = eq.number.slice(0, 3);
+    }
+
+    return { owned: owned, equipped: equipped };
   }
 
   function normalizeMember(raw, idx) {
@@ -173,8 +258,7 @@
     merged.patternStats = raw.patternStats && typeof raw.patternStats === "object" ? raw.patternStats : {};
     merged.challengeStats = raw.challengeStats && typeof raw.challengeStats === "object" ? raw.challengeStats : {};
     merged.retryBox = Array.isArray(raw.retryBox) ? raw.retryBox : [];
-    merged.garage = Object.assign({}, base.garage, raw.garage || {});
-    merged.garage.equipped = Object.assign({}, base.garage.equipped, merged.garage.equipped || {});
+    merged.garage = normalizeGarage(raw.garage);
     merged.tickets = Array.isArray(raw.tickets) ? raw.tickets : [];
     merged.redeemedHistory = Array.isArray(raw.redeemedHistory) ? raw.redeemedHistory : [];
     merged.settings = Object.assign({}, base.settings, raw.settings || {});
@@ -294,6 +378,95 @@
   }
 
   /* ----------------------------------------------------------------------
+     3D改造スタジオ：仮装着（ドラフト）の未購入コイン計算＆一括購入保存
+     ---------------------------------------------------------------------- */
+  function findCatalogItem(catKey, itemId) {
+    const list = STUDIO_CATALOG[catKey] || [];
+    return list.find(function (x) { return x.id === itemId; }) || null;
+  }
+
+  function calcStudioDraftCost(draft, member) {
+    const m = member || getActiveMember();
+    const owned = m.garage.owned;
+    const toBuy = [];
+    const seen = {};
+
+    function checkItem(catKey, itemId) {
+      if (!itemId) return;
+      const key = catKey + ":" + itemId;
+      if (seen[key]) return;
+      seen[key] = true;
+      const ownList = owned[catKey] || [];
+      if (ownList.indexOf(itemId) !== -1) return;
+      const item = findCatalogItem(catKey, itemId);
+      if (item && item.price > 0) {
+        toBuy.push({ catKey: catKey, id: item.id, name: item.name, price: item.price });
+      }
+    }
+
+    checkItem("tone", draft.tone);
+    checkItem("finish", draft.finish);
+    checkItem("colors", draft.mainColor);
+    if (draft.tone === "two") {
+      checkItem("colors", draft.subColor);
+    }
+    checkItem("wheel", draft.wheel);
+    checkItem("front", draft.front);
+    checkItem("back", draft.back);
+
+    const totalCost = toBuy.reduce(function (sum, it) { return sum + it.price; }, 0);
+    return {
+      totalCost: totalCost,
+      items: toBuy,
+      canAfford: (m.coins || 0) >= totalCost
+    };
+  }
+
+  function commitStudioDraft(draft) {
+    const m = getActiveMember();
+    const calc = calcStudioDraftCost(draft, m);
+    if (!calc.canAfford) {
+      return {
+        ok: false,
+        message: "コインが " + (calc.totalCost - (m.coins || 0)) + " 足りません。"
+      };
+    }
+
+    m.coins = (m.coins || 0) - calc.totalCost;
+    calc.items.forEach(function (it) {
+      if (!Array.isArray(m.garage.owned[it.catKey])) m.garage.owned[it.catKey] = [];
+      if (m.garage.owned[it.catKey].indexOf(it.id) === -1) {
+        m.garage.owned[it.catKey].push(it.id);
+      }
+    });
+
+    const cleanNum = String(draft.number == null ? "" : draft.number)
+      .replace(/[^0-9A-Za-z]/g, "")
+      .toUpperCase()
+      .slice(0, 3);
+
+    m.garage.equipped = {
+      tone: draft.tone || "one",
+      mainColor: draft.mainColor || "red",
+      subColor: draft.subColor || "ivory",
+      finish: draft.finish || "matte",
+      wheel: draft.wheel || "steel",
+      front: draft.front || "single",
+      back: draft.back || "none",
+      number: cleanNum
+    };
+
+    save();
+    return {
+      ok: true,
+      spent: calc.totalCost,
+      message: calc.totalCost > 0
+        ? calc.totalCost + "コインで改造パーツを購入し、マイトロッコを保存しました！"
+        : "マイトロッコのカスタムを保存しました！"
+    };
+  }
+
+  /* ----------------------------------------------------------------------
      ステップアップクラス途中セーブ・完走管理
      ---------------------------------------------------------------------- */
   function getStepUpProgress(tierId, member) {
@@ -361,7 +534,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     レベル解放判定（基礎90点以上 → トロッコ解放 → クリアで次レベル解放）
+     レベル解放判定・苦手スコア・やり直しBOX・デイリー・保護者管理
      ---------------------------------------------------------------------- */
   function getLevelAccess(member, levelId) {
     const m = member || getActiveMember();
@@ -397,9 +570,6 @@
     }
   }
 
-  /* ----------------------------------------------------------------------
-     パターン別習熟・苦手スコア・やり直しBOX記録
-     ---------------------------------------------------------------------- */
   function getPatternStat(member, patternId) {
     if (!member.patternStats[patternId]) {
       member.patternStats[patternId] = {
@@ -655,33 +825,6 @@
     return { coinsGained: coinsGained, stampsGained: stampsGained, notes: notes };
   }
 
-  function buyOrEquipGarageItem(slot, itemId) {
-    const m = getActiveMember();
-    const list = GARAGE_CATALOG[slot];
-    if (!list) return { ok: false, message: "不正なパーツです。" };
-    const item = list.find(function (x) { return x.id === itemId; });
-    if (!item) return { ok: false, message: "パーツが見つかりません。" };
-
-    const ownedKey = slot === "body" ? "ownedBodies" : slot === "spark" ? "ownedSparks" : "ownedLights";
-    const owned = m.garage[ownedKey] || [];
-    if (owned.indexOf(itemId) !== -1) {
-      m.garage.equipped[slot] = itemId;
-      save();
-      return { ok: true, action: "equipped", message: "「" + item.name + "」を装備しました。" };
-    }
-
-    if ((m.coins || 0) < item.price) {
-      return { ok: false, message: "コインが足りません（あと " + (item.price - (m.coins || 0)) + " コイン）。" };
-    }
-
-    m.coins -= item.price;
-    owned.push(itemId);
-    m.garage[ownedKey] = owned;
-    m.garage.equipped[slot] = itemId;
-    save();
-    return { ok: true, action: "bought", message: "「" + item.name + "」を購入して装備しました！" };
-  }
-
   function verifyParentPin(pinStr) {
     return String(pinStr || "") === PARENT_PIN;
   }
@@ -803,7 +946,7 @@
   load();
 
   global.UnitStore = {
-    GARAGE_CATALOG: GARAGE_CATALOG,
+    STUDIO_CATALOG: STUDIO_CATALOG,
     getStore: getStore,
     getActiveMember: getActiveMember,
     setActiveMember: setActiveMember,
@@ -812,6 +955,9 @@
     deleteActiveMember: deleteActiveMember,
     setMuted: setMuted,
     updateSettings: updateSettings,
+    getDefaultStudioConfig: getDefaultStudioConfig,
+    calcStudioDraftCost: calcStudioDraftCost,
+    commitStudioDraft: commitStudioDraft,
     getStepUpProgress: getStepUpProgress,
     saveStepUpPosition: saveStepUpPosition,
     markStepUpStepCleared: markStepUpStepCleared,
@@ -825,7 +971,6 @@
     recordQuestionAnswer: recordQuestionAnswer,
     recordSessionFinish: recordSessionFinish,
     recordChallengeResult: recordChallengeResult,
-    buyOrEquipGarageItem: buyOrEquipGarageItem,
     verifyParentPin: verifyParentPin,
     setParentLevelOverride: setParentLevelOverride,
     setAllParentOverrides: setAllParentOverrides,
