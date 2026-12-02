@@ -1215,3 +1215,246 @@ body:not(.is-3d-active) #trocco-canvas {
   flex-direction: column;
   gap: 8px;
 }
+/* ==========================================================================
+   v8 今日のレッスン便（受信バナー・モーダル・完了スタンプ）
+   ========================================================================== */
+.topbar-mail-btn {
+  position: relative;
+}
+
+.topbar-mail-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ec4899;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.lesson-mail-banner {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid #fde047;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(13, 71, 161, 0.22);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.lesson-mail-banner.is-completed {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.mail-status-pill {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: bold;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.mail-status-pill.is-unread {
+  background: #ec4899;
+  color: #ffffff;
+}
+
+.mail-status-pill.is-progress {
+  background: #1976d2;
+  color: #ffffff;
+}
+
+.mail-status-pill.is-done {
+  background: #15803d;
+  color: #ffffff;
+}
+
+.mail-banner-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mail-banner-title {
+  font-size: 15px;
+  line-height: 20px;
+  color: #0f172a;
+}
+
+.mail-banner-sub {
+  font-size: 12px;
+  line-height: 18px;
+  color: #475569;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-banner-arrow {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: bold;
+  color: #1976d2;
+}
+
+.mail-modal-card {
+  position: relative;
+  border-top: 6px solid #1976d2;
+}
+
+.mail-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.mail-sender-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.mail-subject-title {
+  margin: 6px 0 0;
+  font-size: 19px;
+  line-height: 26px;
+  color: #0f2942;
+}
+
+/* 2つクリアで押される赤い丸型「完了」スタンプ */
+.mail-done-stamp {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 3px solid #dc2626;
+  color: #dc2626;
+  background: #fef2f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: bold;
+  transform: rotate(-12deg);
+  box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+.mail-analysis-box {
+  margin: 0 0 14px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border-left: 4px solid #1976d2;
+  font-size: 14px;
+  line-height: 22px;
+  color: #1e293b;
+}
+
+.mail-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mail-task-row {
+  padding: 12px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mail-task-row.is-done {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.mail-task-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mail-task-role {
+  font-size: 11px;
+  font-weight: bold;
+  color: #64748b;
+}
+
+.mail-task-title {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: bold;
+  color: #0f172a;
+}
+
+.mail-task-sub {
+  font-size: 12px;
+  line-height: 18px;
+  color: #475569;
+}
+
+.mail-task-go {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: none;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.mail-task-done-badge {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #15803d;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.mail-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.mail-bonus-note {
+  font-size: 12px;
+  font-weight: bold;
+  color: #92400e;
+}
