@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/main.js
    トロッコアドベンチャー：単位マスター
-   メインアプリケーション統括コントローラ（v8：今日のレッスン便対応版）
+   メインアプリケーション統括コントローラ（v9：入門7講・学年設定・封筒SVG版）
    ========================================================================== */
 
 (function (global) {
@@ -120,6 +120,8 @@
     const rubyRes = document.getElementById("result-ruby-label");
     const muteBtn = document.getElementById("btn-topbar-mute");
     const mailDot = document.getElementById("topbar-mail-dot");
+    const mailSvgClosed = document.getElementById("topbar-mail-svg-closed");
+    const mailSvgOpened = document.getElementById("topbar-mail-svg-opened");
 
     if (nameEl) nameEl.textContent = m.name;
     if (coinEl) coinEl.textContent = String(m.coins || 0);
@@ -135,16 +137,21 @@
       if (sp) sp.textContent = st.muted ? "消音" : "音ON";
     }
 
-    if (mailDot && global.UnitStore.getLessonMail) {
+    if (global.UnitStore.getLessonMail) {
       const mail = global.UnitStore.getLessonMail(m);
-      const showUnread = Boolean(mail && !mail.opened && !mail.allDone);
-      mailDot.hidden = !showUnread;
-      mailDot.textContent = "1";
+      const isDone = Boolean(mail && mail.allDone);
+      const showUnread = Boolean(mail && !mail.opened && !isDone);
+      if (mailDot) {
+        mailDot.hidden = !showUnread;
+        mailDot.textContent = "1";
+      }
+      if (mailSvgClosed) mailSvgClosed.hidden = isDone;
+      if (mailSvgOpened) mailSvgOpened.hidden = !isDone;
     }
   }
 
   /* ----------------------------------------------------------------------
-     今日のレッスン便（受信バナー・モーダル描画・直行起動・自動完了通知）
+     今日のレッスン便（線画封筒SVG・受信モーダル・1学年アップ昇格提案）
      ---------------------------------------------------------------------- */
   function renderLessonMailBanner(member) {
     const banner = document.getElementById("btn-home-lesson-mail");
@@ -155,12 +162,18 @@
       banner.hidden = true;
       return;
     }
+    const isDone = Boolean(mail.allDone);
     banner.hidden = false;
-    banner.classList.toggle("is-completed", Boolean(mail.allDone));
+    banner.classList.toggle("is-completed", isDone);
 
+    const svgClosed = document.getElementById("home-mail-svg-closed");
+    const svgOpened = document.getElementById("home-mail-svg-opened");
     const badgeEl = document.getElementById("home-mail-badge");
     const subjEl = document.getElementById("home-mail-subject");
     const prevEl = document.getElementById("home-mail-preview");
+
+    if (svgClosed) svgClosed.hidden = isDone;
+    if (svgOpened) svgOpened.hidden = !isDone;
 
     const doneCount = (mail.tasks || []).filter(function (t) { return t.done; }).length;
     const totalCount = (mail.tasks || []).length;
@@ -168,7 +181,7 @@
 
     if (badgeEl) {
       badgeEl.classList.remove("is-unread", "is-progress", "is-done");
-      if (mail.allDone) {
+      if (isDone) {
         badgeEl.classList.add("is-done");
         badgeEl.textContent = "完了";
       } else if (!mail.opened) {
@@ -182,7 +195,7 @@
 
     if (subjEl) subjEl.textContent = mail.subject;
     if (prevEl) {
-      prevEl.textContent = mail.allDone
+      prevEl.textContent = isDone
         ? "今日の2メニューをクリア！完了スタンプ獲得済み"
         : mail.analysis;
     }
@@ -193,7 +206,9 @@
     const modal = document.getElementById("modal-lesson-mail");
     if (modal) modal.hidden = true;
 
-    if (action.type === "retry_box") {
+    if (action.type === "lecture") {
+      openLectureScreen(action.lectureId || "lec_length");
+    } else if (action.type === "retry_box") {
       startRetryBox();
     } else if (action.type === "stepup") {
       startStepUpCourse(action.tierId || "basic", action.stepNum || 1, true);
@@ -213,15 +228,25 @@
   function openLessonMailModal() {
     if (global.TroccoAudio) global.TroccoAudio.playClick();
     const mail = global.UnitStore.markLessonMailOpened();
+    const m = global.UnitStore.getActiveMember();
     const modal = document.getElementById("modal-lesson-mail");
     if (!modal || !mail) return;
 
+    const senderEl = document.getElementById("mail-sender-range");
     const subjEl = document.getElementById("mail-modal-subject");
     const stampEl = document.getElementById("mail-done-stamp");
     const analysisEl = document.getElementById("mail-modal-analysis");
     const listEl = document.getElementById("mail-task-list");
+    const levelupBox = document.getElementById("mail-levelup-box");
+    const levelupTitle = document.getElementById("mail-levelup-title");
+    const levelupSub = document.getElementById("mail-levelup-sub");
+    const levelupBtn = document.getElementById("btn-mail-levelup");
     const bonusEl = document.getElementById("mail-bonus-note");
 
+    if (senderEl) {
+      const rangeLbl = mail.rangeLabel || (global.UnitStore.GRADE_LABELS && global.UnitStore.GRADE_LABELS[m.targetGrade]) || "3年生まで";
+      senderEl.textContent = "単位マスター指令室 ｜ 出題範囲：" + rangeLbl;
+    }
     if (subjEl) subjEl.textContent = mail.subject;
     if (stampEl) stampEl.hidden = !mail.allDone;
     if (analysisEl) analysisEl.textContent = mail.analysis;
@@ -260,9 +285,31 @@
       };
     }
 
+    /* 1学年アップ先取り提案ボックス */
+    const suggestion = global.UnitStore.getLevelUpSuggestion ? global.UnitStore.getLevelUpSuggestion(m) : null;
+    if (levelupBox) {
+      if (suggestion) {
+        levelupBox.hidden = false;
+        if (levelupTitle) levelupTitle.textContent = suggestion.title;
+        if (levelupSub) levelupSub.textContent = suggestion.sub;
+        if (levelupBtn) {
+          levelupBtn.textContent = suggestion.nextLabel + "にする";
+          levelupBtn.onclick = function () {
+            if (global.TroccoAudio) global.TroccoAudio.playUnlock();
+            const res = global.UnitStore.promoteTargetGrade();
+            renderHomeScreen();
+            openLessonMailModal();
+            showToast("挑戦上限を「" + res.label + "」にアップしました！");
+          };
+        }
+      } else {
+        levelupBox.hidden = true;
+      }
+    }
+
     modal.hidden = false;
     updateTopbarUI();
-    renderLessonMailBanner(global.UnitStore.getActiveMember());
+    renderLessonMailBanner(m);
   }
 
   function notifyLessonMailEvent(eventInfo) {
@@ -276,6 +323,45 @@
       showToast(res.message);
     }
     return res;
+  }
+
+  /* ----------------------------------------------------------------------
+     ステップ0：はじめての単位（全7講・4枚スライド授業画面）
+     ---------------------------------------------------------------------- */
+  function openLectureScreen(lectureId) {
+    if (!global.UnitLecture) return;
+    if (global.TroccoAudio) {
+      global.TroccoAudio.unlock();
+      global.TroccoAudio.playClick();
+    }
+    const m = global.UnitStore.getActiveMember();
+    showScreen("screen-lecture");
+    global.UnitLecture.openLecture(lectureId, m, {
+      onComplete: function (lec) {
+        const res = global.UnitStore.markLectureCompleted(lec.id);
+        const mailRes = notifyLessonMailEvent({ type: "lecture", lectureId: lec.id });
+        updateTopbarUI();
+        if (mailRes && mailRes.taskCompleted) {
+          showToast(mailRes.message);
+        } else if (res.isFirst && res.coinsGained > 0) {
+          showToast("「" + lec.shortTitle + "」受講完了！初回ボーナス +" + res.coinsGained + "コイン");
+        } else {
+          showToast("「" + lec.shortTitle + "」の確認チェックをクリアしました！");
+        }
+      },
+      onLaunchNext: function (nextAction) {
+        if (nextAction) {
+          executeMailTaskAction(nextAction);
+        } else {
+          showScreen("screen-home");
+          renderHomeScreen();
+        }
+      },
+      onExit: function () {
+        showScreen("screen-home");
+        renderHomeScreen();
+      }
+    });
   }
 
   /* ----------------------------------------------------------------------
@@ -294,8 +380,24 @@
   }
 
   function renderStepUpCards(member) {
+    const introSec = document.getElementById("stepup-intro-section");
     const wrap = document.getElementById("stepup-course-cards");
+    const roadmapSec = document.getElementById("stepup-roadmap-section");
+
+    const showIntro = stepupFilterTier === "all" || stepupFilterTier === "intro";
+    const showCourses = stepupFilterTier !== "intro";
+
+    if (introSec) {
+      introSec.hidden = !showIntro;
+      if (showIntro && global.UnitLecture) {
+        global.UnitLecture.renderHomeList(member, openLectureScreen);
+      }
+    }
+    if (roadmapSec) roadmapSec.hidden = !showCourses;
     if (!wrap || !global.StepUpData) return;
+
+    wrap.hidden = !showCourses;
+    if (!showCourses) return;
 
     const list = global.StepUpData.TIERS.filter(function (t) {
       return stepupFilterTier === "all" || t.id === stepupFilterTier;
@@ -381,6 +483,12 @@
     updateTopbarUI();
     renderLessonMailBanner(m);
 
+    /* 学年＆挑戦上限クイックバーの現在値を同期 */
+    const homeGradeSel = document.getElementById("home-grade-select");
+    const homeTargetSel = document.getElementById("home-target-grade-select");
+    if (homeGradeSel) homeGradeSel.value = String(m.grade || 3);
+    if (homeTargetSel) homeTargetSel.value = String(m.targetGrade || m.grade || 3);
+
     renderStepUpCards(m);
 
     const levelListEl = document.getElementById("home-level-list");
@@ -456,7 +564,7 @@
         .map(function (mem) {
           return (
             '<button type="button" class="member-pill ' + (mem.id === m.id ? "is-active" : "") +
-            '" data-member-id="' + esc(mem.id) + '">' + esc(mem.name) + "</button>"
+            '" data-member-id="' + esc(mem.id) + '">' + esc(mem.name) + "（小" + (mem.grade || 3) + "）</button>"
           );
         })
         .join("");
@@ -479,10 +587,11 @@
       if (acc.basicCleared) basicClearCount++;
       if (acc.troccoCleared) troccoClearCount++;
     }
+    const lecCount = Array.isArray(m.completedLectures) ? m.completedLectures.length : 0;
     const summaryEl = document.getElementById("home-summary-line");
     if (summaryEl) {
       summaryEl.textContent =
-        "基礎クリア " + basicClearCount + " / 6 ｜ トロッコ開通 " + troccoClearCount + " / 6 ｜ やり直しBOX " + boxCount + "件";
+        "入門 " + lecCount + "/7 ｜ 基礎 " + basicClearCount + "/6 ｜ トロッコ " + troccoClearCount + "/6 ｜ BOX " + boxCount + "件";
     }
 
     const stampTag = document.getElementById("daily-stamp-status");
@@ -1465,11 +1574,37 @@
     showScreen("screen-settings");
     const st = global.UnitStore.getStore();
     const m = global.UnitStore.getActiveMember();
+    const gSel = document.getElementById("settings-grade-select");
+    const tgSel = document.getElementById("settings-target-grade-select");
+    if (gSel) gSel.value = String(m.grade || 3);
+    if (tgSel) tgSel.value = String(m.targetGrade || m.grade || 3);
     document.getElementById("settings-rename-input").value = m.name;
     document.getElementById("settings-ruby-select").value = m.settings.rubyMode || "hard";
     document.getElementById("settings-quality-select").value = m.settings.quality || "medium";
     document.getElementById("settings-gyro-checkbox").checked = Boolean(m.settings.gyroEnabled);
     document.getElementById("btn-delete-member").disabled = st.members.length <= 1;
+  }
+
+  function handleGradeChange(newGrade, newTargetGrade, source) {
+    const m = global.UnitStore.getActiveMember();
+    let nextG = newGrade != null ? Number(newGrade) : m.grade;
+    let nextTG = newTargetGrade != null ? Number(newTargetGrade) : m.targetGrade;
+
+    /* 「いまの学年」を上げた際、挑戦上限がそれより下なら自動で合わせる */
+    if (source === "grade" && nextTG < nextG) {
+      nextTG = nextG;
+    }
+
+    const res = global.UnitStore.updateGradeSettings(nextG, nextTG);
+    updateTopbarUI();
+    renderHomeScreen();
+
+    const sGrade = document.getElementById("settings-grade-select");
+    const sTarget = document.getElementById("settings-target-grade-select");
+    if (sGrade) sGrade.value = String(res.grade);
+    if (sTarget) sTarget.value = String(res.targetGrade);
+
+    showToast("出題範囲を「" + res.label + "」に更新し、今日のレッスン便を作り直しました。");
   }
 
   function openPinModal(titleText, onVerified) {
@@ -1611,6 +1746,34 @@
       };
     }
 
+    /* 学年＆挑戦上限セレクト（ホームクイックバー＆設定画面） */
+    const homeGradeSel = document.getElementById("home-grade-select");
+    if (homeGradeSel) {
+      homeGradeSel.onchange = function (ev) {
+        if (global.TroccoAudio) global.TroccoAudio.playClick();
+        handleGradeChange(ev.target.value, null, "grade");
+      };
+    }
+    const homeTargetSel = document.getElementById("home-target-grade-select");
+    if (homeTargetSel) {
+      homeTargetSel.onchange = function (ev) {
+        if (global.TroccoAudio) global.TroccoAudio.playClick();
+        handleGradeChange(null, ev.target.value, "target");
+      };
+    }
+    const setGradeSel = document.getElementById("settings-grade-select");
+    if (setGradeSel) {
+      setGradeSel.onchange = function (ev) {
+        handleGradeChange(ev.target.value, null, "grade");
+      };
+    }
+    const setTargetSel = document.getElementById("settings-target-grade-select");
+    if (setTargetSel) {
+      setTargetSel.onchange = function (ev) {
+        handleGradeChange(null, ev.target.value, "target");
+      };
+    }
+
     document.getElementById("btn-topbar-table").onclick = function () {
       openEncyclopediaScreen("table");
     };
@@ -1635,6 +1798,7 @@
       stepPills.onclick = function (ev) {
         const btn = ev.target.closest("[data-stepup-view]");
         if (!btn) return;
+        if (global.TroccoAudio) global.TroccoAudio.playClick();
         stepupFilterTier = btn.getAttribute("data-stepup-view") || "all";
         stepPills.querySelectorAll(".subtab-pill").forEach(function (p) {
           p.classList.toggle("is-active", p === btn);
@@ -1762,12 +1926,14 @@
 
     document.getElementById("btn-add-member").onclick = function () {
       const inp = document.getElementById("settings-new-member-input");
-      const m = global.UnitStore.addMember(inp.value);
+      const gradeSel = document.getElementById("settings-new-member-grade");
+      const gVal = gradeSel ? Number(gradeSel.value) : 3;
+      const m = global.UnitStore.addMember(inp.value, gVal);
       if (!m) { showToast("名前を入力してください。"); return; }
       inp.value = "";
       applyProfileSettings();
       openSettingsScreen();
-      showToast("「" + m.name + "」を追加しました。");
+      showToast("「" + m.name + "（小" + m.grade + "）」を追加しました。");
     };
     document.getElementById("btn-rename-member").onclick = function () {
       const inp = document.getElementById("settings-rename-input");
