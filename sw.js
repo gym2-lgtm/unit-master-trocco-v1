@@ -1,10 +1,10 @@
 /* ==========================================================================
    sw.js
    トロッコアドベンチャー：単位マスター
-   Service Worker（v4：3D改造スタジオ・後方TPS視点・10秒図解カード版）
+   Service Worker（v9：入門レクチャー全7講・学年設定・封筒SVG版）
    ========================================================================== */
 
-const CACHE_NAME = "unit-master-trocco-v8";
+const CACHE_NAME = "unit-master-trocco-v9";
 
 const CORE_ASSETS = [
   "./",
@@ -14,11 +14,13 @@ const CORE_ASSETS = [
   "./data/glossary.js",
   "./data/units.js",
   "./data/stepup.js",
+  "./data/lectures.js",
   "./js/store.js",
   "./js/audio.js",
   "./js/scene3d.js",
   "./js/quiz.js",
   "./js/explainer.js",
+  "./js/lecture.js",
   "./js/garage.js",
   "./js/share.js",
   "./js/main.js"
@@ -62,25 +64,21 @@ self.addEventListener("fetch", function (event) {
   if (!isSameOrigin && !isExternalAsset) return;
 
   event.respondWith(
-    caches.match(req).then(function (cachedResponse) {
-      const fetchPromise = fetch(req)
-        .then(function (networkResponse) {
-          if (
-            networkResponse &&
-            (networkResponse.status === 200 || networkResponse.type === "opaque")
-          ) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then(function (cache) {
-              cache.put(req, clone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(function () {
-          return cachedResponse;
-        });
-
-      return cachedResponse || fetchPromise;
-    })
+    fetch(req)
+      .then(function (networkResponse) {
+        if (
+          networkResponse &&
+          (networkResponse.status === 200 || networkResponse.type === "opaque")
+        ) {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put(req, clone);
+          });
+        }
+        return networkResponse;
+      })
+      .catch(function () {
+        return caches.match(req);
+      })
   );
 });
