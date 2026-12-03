@@ -1,8 +1,9 @@
 /* ==========================================================================
    js/store.js
-   トロッコアドベンチャー：単位マスター（v8）
-   - 毎朝1通自動生成「今日のレッスン便（苦手分析＋直行2メニュー＋完了スタンプ）」
-   - 複数プロフィール・ステップアップ途中セーブ・3D改造スタジオ・保護者管理
+   トロッコアドベンチャー：単位マスター（v9）
+   - 「いまの学年」と「挑戦する上限」の個別管理＆1学年アップ昇格提案
+   - 挑戦上限に応じた「今日のレッスン便」自動生成（入門レクチャー案内含む）
+   - 入門レクチャー（全7講）受講済管理・3D改造スタジオ・保護者管理
    ========================================================================== */
 
 (function (global) {
@@ -10,6 +11,14 @@
 
   const STORAGE_KEY = "unit_master_trocco_save_v1";
   const PARENT_PIN = "1192296";
+
+  const GRADE_LABELS = {
+    2: "2年生まで",
+    3: "3年生まで",
+    4: "4年生まで",
+    5: "5年生まで",
+    6: "6年・受験まで"
+  };
 
   const STUDIO_CATALOG = {
     tone: [
@@ -58,6 +67,12 @@
 
   let store = null;
 
+  function clampGrade(val, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback || 3;
+    return Math.max(2, Math.min(6, Math.round(n)));
+  }
+
   function getTodayKey() {
     const d = new Date();
     const y = d.getFullYear();
@@ -78,6 +93,7 @@
       missionStampsToday: 0,
       testBonusClaimed: false,
       boxClearClaimed: false,
+      mailBonusClaimed: false,
       boxPeakCount: boxCountNow || 0,
       lessonMail: null,
       missions: [
@@ -152,7 +168,8 @@
     };
   }
 
-  function createMember(id, name) {
+  function createMember(id, name, grade) {
+    const g = clampGrade(grade, 3);
     const levels = {};
     for (let lv = 1; lv <= 6; lv++) {
       levels[String(lv)] = {
@@ -168,6 +185,9 @@
     return {
       id: id,
       name: name,
+      grade: g,
+      targetGrade: g,
+      completedLectures: [],
       coins: 0,
       stamps: 0,
       totalStampsEarned: 0,
@@ -185,7 +205,7 @@
       redeemedHistory: [],
       daily: createDailyState(getTodayKey(), 0),
       settings: {
-        rubyMode: "hard",
+        rubyMode: g <= 2 ? "all" : "hard",
         gyroEnabled: false,
         quality: "medium"
       }
@@ -193,9 +213,9 @@
   }
 
   function createDefaultStore() {
-    const m1 = createMember("member_1", "プレイヤー1");
+    const m1 = createMember("member_1", "プレイヤー1", 3);
     return {
-      version: 2,
+      version: 3,
       activeMemberId: m1.id,
       muted: false,
       members: [m1]
@@ -241,7 +261,7 @@
   }
 
   /* ----------------------------------------------------------------------
-     毎朝1通自動生成：今日のレッスン便（苦手分析＋直行ボタン2つ）
+     挑戦上限（◯年生まで）に応じた「今日のレッスン便」自動生成
      ---------------------------------------------------------------------- */
   const STEP_SHORT_NAMES = {
     1: "Step 1（小数点移動）",
@@ -250,14 +270,93 @@
     4: "Step 4（体積と容積：立方）"
   };
 
+  function getGradeScope(targetGrade) {
+    const tg = clampGrade(targetGrade, 3);
+    if (tg === 2) {
+      return {
+        maxLv: 1,
+        allowedSteps: [1, 2],
+        allowedDomains: ["length", "volume", "time"],
+        testDiff: "basic",
+        allowStandardStepUp: false,
+        allowAdvancedStepUp: false,
+        allowChallenge: false
+      };
+    }
+    if (tg === 3) {
+      return {
+        maxLv: 2,
+        allowedSteps: [1, 2],
+        allowedDomains: ["length", "volume", "weight", "time"],
+        testDiff: "basic",
+        allowStandardStepUp: false,
+        allowAdvancedStepUp: false,
+        allowChallenge: false
+      };
+    }
+    if (tg === 4) {
+      return {
+        maxLv: 3,
+        allowedSteps: [1, 2, 3],
+        allowedDomains: ["length", "volume", "weight", "time", "area"],
+        testDiff: "standard",
+        allowStandardStepUp: true,
+        allowAdvancedStepUp: false,
+        allowChallenge: false
+      };
+    }
+    if (tg === 5) {
+      return {
+        maxLv: 4,
+        allowedSteps: [1, 2, 3, 4],
+        allowedDomains: ["length", "volume", "weight", "time", "area", "cubic_speed"],
+        testDiff: "standard",
+        allowStandardStepUp: true,
+        allowAdvancedStepUp: false,
+        allowChallenge: false
+      };
+    }
+    return {
+      maxLv: 6,
+      allowedSteps: [1, 2, 3, 4],
+      allowedDomains: ["length", "volume", "weight", "time", "area", "cubic_speed"],
+      testDiff: "advanced",
+      allowStandardStepUp: true,
+      allowAdvancedStepUp: true,
+      allowChallenge: true
+    };
+  }
+
   function actionSignature(act) {
     if (!act) return "";
-    return [act.type, act.tierId || "", act.stepNum || "", act.levelId || "", act.domain || ""].join(":");
+    return [act.type, act.lectureId || "", act.tierId || "", act.stepNum || "", act.levelId || "", act.domain || ""].join(":");
+  }
+
+  function findUnfinishedLecture(member, targetGrade, preferredDomain) {
+    if (!global.LectureData) return null;
+    const done = Array.isArray(member.completedLectures) ? member.completedLectures : [];
+    const inScope = global.LectureData.LECTURES.filter(function (l) {
+      return l.minGrade <= targetGrade && done.indexOf(l.id) === -1;
+    });
+    if (inScope.length === 0) return null;
+    if (preferredDomain) {
+      const domMatch = inScope.find(function (l) { return l.domain === preferredDomain; });
+      if (domMatch) return domMatch;
+    }
+    /* 新しく解放された上限学年の講義（例：4年なら面積、5年なら体積）を優先案内 */
+    const sameGradeMatch = inScope.find(function (l) { return l.minGrade === targetGrade; });
+    return sameGradeMatch || inScope[0];
   }
 
   function generateDailyLessonMail(member, dateKey) {
+    const tg = clampGrade(member.targetGrade, member.grade || 3);
+    const scope = getGradeScope(tg);
+    const rangeLabel = GRADE_LABELS[tg] || "3年生まで";
     const boxCount = (member.retryBox || []).length;
-    const summary = computeDomainSummary(member);
+
+    const summary = computeDomainSummary(member).filter(function (d) {
+      return scope.allowedDomains.indexOf(d.id) !== -1;
+    });
     const attemptedDomains = summary.filter(function (d) { return d.attempts > 0; });
     attemptedDomains.sort(function (a, b) { return (a.accuracy || 0) - (b.accuracy || 0); });
     const weakDom = attemptedDomains.length > 0 ? attemptedDomains[0] : null;
@@ -266,27 +365,31 @@
     const stdProg = getStepUpProgress("standard", member);
     const advProg = getStepUpProgress("advanced", member);
 
-    const basicNextUnfinished = [1, 2, 3, 4].find(function (n) {
+    const basicNextUnfinished = scope.allowedSteps.find(function (n) {
       return !(basicProg.completedSteps && basicProg.completedSteps[n - 1]);
     });
-    const stdNextUnfinished = [1, 2, 3, 4].find(function (n) {
-      return !(stdProg.completedSteps && stdProg.completedSteps[n - 1]);
-    });
+    const stdNextUnfinished = scope.allowStandardStepUp
+      ? scope.allowedSteps.find(function (n) { return !(stdProg.completedSteps && stdProg.completedSteps[n - 1]); })
+      : null;
 
-    /* 未クリアの解放済みトロッコ・基礎を探す */
     let readyTroccoLv = null;
     let readyBasicLv = null;
-    for (let lv = 1; lv <= 6; lv++) {
+    for (let lv = 1; lv <= scope.maxLv; lv++) {
       const acc = getLevelAccess(member, lv);
       if (acc.troccoUnlocked && !acc.troccoCleared && readyTroccoLv === null) readyTroccoLv = lv;
       if (acc.basicUnlocked && !acc.basicCleared && readyBasicLv === null) readyBasicLv = lv;
     }
 
-    /* タスク1（ウォームアップ・弱点補強） */
+    /* メニュー1：導入・弱点補強 */
     let task1 = null;
     let analysisText = "";
 
-    if (boxCount >= 1) {
+    const weakUnseenLec = weakDom && weakDom.accuracy !== null && weakDom.accuracy < 80
+      ? findUnfinishedLecture(member, tg, weakDom.id)
+      : null;
+    const nextUnseenLec = findUnfinishedLecture(member, tg, null);
+
+    if (boxCount >= 2) {
       task1 = {
         id: "t1",
         role: "メニュー1：ウォームアップ",
@@ -296,8 +399,23 @@
         done: false
       };
       analysisText =
-        "やり直しBOXに " + boxCount + "件 の問題がたまっています。まずはここで苦手をスッキリ撤去してから次へ進もう！";
-    } else if (!basicProg.cleared && (basicProg.currentStep > 1 || basicProg.currentIndexInStep > 0)) {
+        "【" + rangeLabel + "】やり直しBOXに " + boxCount + "件 たまっています。まずはここで苦手を撤去しよう！";
+    } else if (weakUnseenLec) {
+      task1 = {
+        id: "t1",
+        role: "メニュー1：2分の入門レクチャー",
+        title: "第" + weakUnseenLec.num + "講：" + weakUnseenLec.shortTitle + "のしくみ",
+        sub: "4枚の図解スライド＋確認2問で理屈をスッキリ理解",
+        action: { type: "lecture", lectureId: weakUnseenLec.id },
+        done: false
+      };
+      analysisText =
+        "【" + rangeLabel + "】「" + weakDom.name + "」（正答率 " + weakDom.accuracy + "%）をのばすチャンス！まず2分の図解授業でコツをつかもう。";
+    } else if (
+      !basicProg.cleared &&
+      scope.allowedSteps.indexOf(basicProg.currentStep) !== -1 &&
+      basicProg.currentIndexInStep > 0
+    ) {
       const rem = 5 - (basicProg.currentIndexInStep || 0);
       task1 = {
         id: "t1",
@@ -308,9 +426,20 @@
         done: false
       };
       analysisText =
-        "初級の " + STEP_SHORT_NAMES[basicProg.currentStep] + " があと " + rem + "問 です。図解を見ながら一気にクリアしよう！";
+        "【" + rangeLabel + "】初級の " + STEP_SHORT_NAMES[basicProg.currentStep] + " があと " + rem + "問 です。図解を見ながら一気にクリアしよう！";
+    } else if (nextUnseenLec && (attemptedDomains.length === 0 || nextUnseenLec.minGrade === tg)) {
+      task1 = {
+        id: "t1",
+        role: "メニュー1：はじめての入門レクチャー",
+        title: "第" + nextUnseenLec.num + "講：" + nextUnseenLec.shortTitle + "（2分）",
+        sub: nextUnseenLec.summary,
+        action: { type: "lecture", lectureId: nextUnseenLec.id },
+        done: false
+      };
+      analysisText =
+        "【" + rangeLabel + "】はじめての単元は、まず2分の図解スライドでイメージをつかむのが一番の近道だよ！";
     } else if (weakDom && weakDom.accuracy !== null && weakDom.accuracy < 80) {
-      if (weakDom.id === "area") {
+      if (weakDom.id === "area" && scope.allowedSteps.indexOf(3) !== -1) {
         task1 = {
           id: "t1",
           role: "メニュー1：弱点トレーニング",
@@ -319,7 +448,7 @@
           action: { type: "stepup", tierId: "basic", stepNum: 3 },
           done: false
         };
-      } else if (weakDom.id === "cubic_speed") {
+      } else if (weakDom.id === "cubic_speed" && scope.allowedSteps.indexOf(4) !== -1) {
         task1 = {
           id: "t1",
           role: "メニュー1：弱点トレーニング",
@@ -334,7 +463,7 @@
           role: "メニュー1：弱点トレーニング",
           title: "実力テスト（時間集中・10問）",
           sub: "60進法の時間変換を自力入力でチェック",
-          action: { type: "balance_test", domain: "time", count: 10, difficulty: "basic" },
+          action: { type: "balance_test", domain: "time", count: 10, difficulty: scope.testDiff },
           done: false
         };
       } else {
@@ -348,7 +477,7 @@
         };
       }
       analysisText =
-        "いま一番のびしろがあるのは「" + weakDom.name + "」（正答率 " + weakDom.accuracy + "%）です。今日はここを図解ヒントで固めよう！";
+        "【" + rangeLabel + "】のびしろが大きい「" + weakDom.name + "」（正答率 " + weakDom.accuracy + "%）を図解ヒントで固めよう！";
     } else if (basicNextUnfinished) {
       task1 = {
         id: "t1",
@@ -359,9 +488,7 @@
         done: false
       };
       analysisText =
-        attemptedDomains.length === 0
-          ? "ようこそ！まずは図解ヒントつきの初級ステップから、気楽に5問だけやってみよう。"
-          : "いい調子です！まずは未クリアの初級 " + STEP_SHORT_NAMES[basicNextUnfinished] + " で土台を固めよう。";
+        "【" + rangeLabel + "】いい調子！まずは未クリアの初級 " + STEP_SHORT_NAMES[basicNextUnfinished] + " で土台を固めよう。";
     } else if (stdNextUnfinished) {
       task1 = {
         id: "t1",
@@ -372,8 +499,8 @@
         done: false
       };
       analysisText =
-        "初級は全クリア済み！次はヒントなしの中級コースで「自分で解ける力」を試そう。";
-    } else {
+        "【" + rangeLabel + "】初級クリア済み！次はヒントなしの中級コースで実力を試そう。";
+    } else if (scope.allowAdvancedStepUp) {
       const advStep = advProg.currentStep || 1;
       task1 = {
         id: "t1",
@@ -384,12 +511,50 @@
         done: false
       };
       analysisText =
-        "素晴らしい実力です！今日は上級ステップと実戦チャレンジの2本立てで仕上げよう。";
+        "【" + rangeLabel + "】素晴らしい実力！上級ステップと実戦チャレンジで総仕上げしよう。";
+    } else {
+      const reviewStep = scope.allowedSteps[scope.allowedSteps.length - 1];
+      task1 = {
+        id: "t1",
+        role: "メニュー1：復習トレーニング",
+        title: "初級 " + STEP_SHORT_NAMES[reviewStep],
+        sub: "スピードと正確さを磨く5問反復",
+        action: { type: "stepup", tierId: "basic", stepNum: reviewStep },
+        done: false
+      };
+      analysisText =
+        "【" + rangeLabel + "】今の範囲はバッチリ！復習で固めつつ、よければ上の学年へ先取りしてみよう。";
     }
 
-    /* タスク2（今日の本番・実戦チャレンジ：タスク1と重複させない） */
+    /* メニュー2：今日の本番・実戦チャレンジ */
     const sig1 = actionSignature(task1.action);
     const candidates2 = [];
+
+    if (task1.action.type === "lecture" && global.LectureData) {
+      const lecObj = global.LectureData.getLectureById(task1.action.lectureId);
+      if (lecObj && lecObj.nextAction) {
+        const na = lecObj.nextAction;
+        if (na.type === "stepup" && scope.allowedSteps.indexOf(na.stepNum) !== -1) {
+          candidates2.push({
+            id: "t2",
+            role: "メニュー2：すぐ練習！",
+            title: "初級 " + STEP_SHORT_NAMES[na.stepNum],
+            sub: "入門レクチャーの内容をすぐ5問で実践しよう",
+            action: { type: "stepup", tierId: na.tierId || "basic", stepNum: na.stepNum },
+            done: false
+          });
+        } else if (na.type === "balance_test") {
+          candidates2.push({
+            id: "t2",
+            role: "メニュー2：すぐ練習！",
+            title: na.label || "確認実力テスト（10問）",
+            sub: "入門レクチャーの内容を10問テストで定着",
+            action: { type: "balance_test", domain: na.domain || "auto", count: 10, difficulty: scope.testDiff },
+            done: false
+          });
+        }
+      }
+    }
 
     if (readyTroccoLv !== null) {
       candidates2.push({
@@ -417,26 +582,28 @@
         role: "メニュー2：力だめし",
         title: "実力テスト（" + weakDom.name + "集中・10問）",
         sub: "ヒントなしでどこまで解けるかテスト",
-        action: { type: "balance_test", domain: weakDom.id, count: 10, difficulty: "standard" },
+        action: { type: "balance_test", domain: weakDom.id, count: 10, difficulty: scope.testDiff },
         done: false
       });
     }
     candidates2.push({
       id: "t2",
       role: "メニュー2：力だめし",
-      title: "バランス実力テスト（10問）",
-      sub: "苦手分野を中心に自力入力でチェック",
-      action: { type: "balance_test", domain: "auto", count: 10, difficulty: "standard" },
+      title: "実力テスト（" + rangeLabel + "・10問）",
+      sub: "自力入力で今の実力をチェック",
+      action: { type: "balance_test", domain: "auto", count: 10, difficulty: scope.testDiff },
       done: false
     });
-    candidates2.push({
-      id: "t2",
-      role: "メニュー2：腕試し",
-      title: "最難関ステージ（1問チャレンジ）",
-      sub: "ヒント3段階つきで応用問題に挑戦",
-      action: { type: "challenge", category: "random" },
-      done: false
-    });
+    if (scope.allowChallenge) {
+      candidates2.push({
+        id: "t2",
+        role: "メニュー2：腕試し",
+        title: "最難関ステージ（1問チャレンジ）",
+        sub: "ヒント3段階つきで受験レベルの応用に挑戦",
+        action: { type: "challenge", category: "random" },
+        done: false
+      });
+    }
 
     const task2 =
       candidates2.find(function (c) { return actionSignature(c.action) !== sig1; }) ||
@@ -444,11 +611,12 @@
 
     return {
       date: dateKey,
+      targetGrade: tg,
+      rangeLabel: rangeLabel,
       subject: getTodayDisplayDate() + "のレッスン便（" + member.name + " さん宛）",
       analysis: analysisText,
       opened: false,
       allDone: false,
-      bonusAwarded: false,
       tasks: [task1, task2]
     };
   }
@@ -486,6 +654,9 @@
 
   function isEventMatchingTask(taskAction, ev) {
     if (!taskAction || !ev || taskAction.type !== ev.type) return false;
+    if (taskAction.type === "lecture") {
+      return !taskAction.lectureId || taskAction.lectureId === ev.lectureId;
+    }
     if (taskAction.type === "stepup") {
       if (taskAction.tierId && ev.tierId && taskAction.tierId !== ev.tierId) return false;
       if (taskAction.stepNum && ev.stepNum && Number(taskAction.stepNum) !== Number(ev.stepNum)) return false;
@@ -526,8 +697,8 @@
 
     if (allDoneNow) {
       mail.allDone = true;
-      if (!mail.bonusAwarded) {
-        mail.bonusAwarded = true;
+      if (!m.daily.mailBonusClaimed) {
+        m.daily.mailBonusClaimed = true;
         bonusCoins = 20;
         m.coins = (m.coins || 0) + bonusCoins;
         msg = "今日のレッスン便コンプリート！完了スタンプ＆+20コイン獲得！";
@@ -543,9 +714,101 @@
     };
   }
 
+  /* 余裕が出てきたときに「1つ上の学年へ先取りする？」を提案 */
+  function getLevelUpSuggestion(member) {
+    const m = member || getActiveMember();
+    const tg = clampGrade(m.targetGrade, m.grade || 3);
+    if (tg >= 6) return null;
+
+    const scope = getGradeScope(tg);
+    const basicProg = getStepUpProgress("basic", m);
+    const allBasicStepsDone = scope.allowedSteps.every(function (n) {
+      return Boolean(basicProg.completedSteps && basicProg.completedSteps[n - 1]);
+    });
+
+    const maxLvAcc = getLevelAccess(m, scope.maxLv);
+    const mail = getLessonMail(m);
+
+    const domSummary = computeDomainSummary(m).filter(function (d) {
+      return scope.allowedDomains.indexOf(d.id) !== -1;
+    });
+    let totalAtt = 0;
+    let totalCor = 0;
+    domSummary.forEach(function (d) {
+      totalAtt += d.attempts || 0;
+      totalCor += d.correct || 0;
+    });
+    const highAcc = totalAtt >= 8 && Math.round((totalCor / totalAtt) * 100) >= 85;
+
+    if (allBasicStepsDone || maxLvAcc.basicCleared || highAcc || (mail && mail.allDone)) {
+      const nextG = tg + 1;
+      const nextHint =
+        nextG === 3 ? "重さ（kg・t）や km にチャレンジ！" :
+        nextG === 4 ? "面積（m²・a・ha）や小数にチャレンジ！" :
+        nextG === 5 ? "体積と容積（cm³・m³・L）にチャレンジ！" :
+        "速さ・縮尺・最難関ステージまで全解放！";
+      return {
+        nextGrade: nextG,
+        nextLabel: GRADE_LABELS[nextG],
+        title: "余裕が出てきたね！「" + GRADE_LABELS[nextG] + "」へ先取りする？",
+        sub: nextHint + "（いつでも元に戻せるよ）"
+      };
+    }
+    return null;
+  }
+
+  function promoteTargetGrade() {
+    const m = getActiveMember();
+    const nextG = Math.min(6, clampGrade(m.targetGrade, m.grade || 3) + 1);
+    m.targetGrade = nextG;
+    ensureDailyForMember(m);
+    m.daily.lessonMail = generateDailyLessonMail(m, getTodayKey());
+    m.daily.lessonMail.opened = true;
+    save();
+    return { nextGrade: nextG, label: GRADE_LABELS[nextG] };
+  }
+
+  function updateGradeSettings(newGrade, newTargetGrade) {
+    const m = getActiveMember();
+    if (newGrade != null) {
+      m.grade = clampGrade(newGrade, m.grade || 3);
+    }
+    if (newTargetGrade != null) {
+      m.targetGrade = clampGrade(newTargetGrade, m.targetGrade || m.grade);
+    }
+    ensureDailyForMember(m);
+    if (!m.daily.lessonMail || !m.daily.lessonMail.allDone) {
+      m.daily.lessonMail = generateDailyLessonMail(m, getTodayKey());
+    } else {
+      m.daily.lessonMail.targetGrade = m.targetGrade;
+      m.daily.lessonMail.rangeLabel = GRADE_LABELS[m.targetGrade];
+    }
+    save();
+    return { grade: m.grade, targetGrade: m.targetGrade, label: GRADE_LABELS[m.targetGrade] };
+  }
+
+  function markLectureCompleted(lectureId) {
+    const m = getActiveMember();
+    if (!Array.isArray(m.completedLectures)) m.completedLectures = [];
+    let coinsGained = 0;
+    let isFirst = false;
+
+    if (m.completedLectures.indexOf(lectureId) === -1) {
+      m.completedLectures.push(lectureId);
+      isFirst = true;
+      coinsGained = 15;
+      m.coins = (m.coins || 0) + coinsGained;
+    }
+    save();
+    return { isFirst: isFirst, coinsGained: coinsGained };
+  }
+
   function normalizeMember(raw, idx) {
-    const base = createMember(raw.id || "member_" + idx, raw.name || "プレイヤー" + (idx + 1));
+    const base = createMember(raw.id || "member_" + idx, raw.name || "プレイヤー" + (idx + 1), raw.grade || 3);
     const merged = Object.assign({}, base, raw);
+    merged.grade = clampGrade(raw.grade, 3);
+    merged.targetGrade = clampGrade(raw.targetGrade, merged.grade);
+    merged.completedLectures = Array.isArray(raw.completedLectures) ? uniqueList(raw.completedLectures) : [];
     merged.levels = Object.assign({}, base.levels, raw.levels || {});
     for (let lv = 1; lv <= 6; lv++) {
       const key = String(lv);
@@ -629,11 +892,11 @@
     return false;
   }
 
-  function addMember(name) {
+  function addMember(name, grade) {
     const clean = String(name || "").trim().slice(0, 12);
     if (!clean) return null;
     const st = getStore();
-    const m = createMember("member_" + Date.now(), clean);
+    const m = createMember("member_" + Date.now(), clean, grade || 3);
     ensureDailyForMember(m);
     st.members.push(m);
     st.activeMemberId = m.id;
@@ -1235,6 +1498,7 @@
   load();
 
   global.UnitStore = {
+    GRADE_LABELS: GRADE_LABELS,
     STUDIO_CATALOG: STUDIO_CATALOG,
     getStore: getStore,
     getActiveMember: getActiveMember,
@@ -1244,9 +1508,13 @@
     deleteActiveMember: deleteActiveMember,
     setMuted: setMuted,
     updateSettings: updateSettings,
+    updateGradeSettings: updateGradeSettings,
+    markLectureCompleted: markLectureCompleted,
     getLessonMail: getLessonMail,
     markLessonMailOpened: markLessonMailOpened,
     checkLessonMailCompletion: checkLessonMailCompletion,
+    getLevelUpSuggestion: getLevelUpSuggestion,
+    promoteTargetGrade: promoteTargetGrade,
     getDefaultStudioConfig: getDefaultStudioConfig,
     calcStudioDraftCost: calcStudioDraftCost,
     commitStudioDraft: commitStudioDraft,
