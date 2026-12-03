@@ -1942,10 +1942,19 @@
       showToast("名前を変更しました。");
     };
     document.getElementById("btn-delete-member").onclick = function () {
-      if (!global.UnitStore.deleteActiveMember()) return;
-      applyProfileSettings();
-      openSettingsScreen();
-      showToast("メンバーを削除しました。");
+      const st = global.UnitStore.getStore();
+      if (st.members.length <= 1) {
+        showToast("メンバーが1人だけのため削除できません。");
+        return;
+      }
+      const targetMember = global.UnitStore.getActiveMember();
+      const targetName = targetMember ? targetMember.name : "メンバー";
+      openPinModal("「" + targetName + "」を削除（保護者パス）", function () {
+        if (!global.UnitStore.deleteActiveMember()) return;
+        applyProfileSettings();
+        openSettingsScreen();
+        showToast("「" + targetName + "」を削除しました。");
+      });
     };
     document.getElementById("settings-ruby-select").onchange = function (ev) {
       global.UnitStore.updateSettings({ rubyMode: ev.target.value });
