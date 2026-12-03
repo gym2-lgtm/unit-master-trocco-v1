@@ -12,7 +12,7 @@
   <!-- 3Dトロッコキャンバス（プレイ中＆改造スタジオのみ稼働） -->
   <canvas id="trocco-canvas" aria-hidden="true"></canvas>
 
-  <!-- すっきり1段トップバー（プレイ中＆改造スタジオ中は自動で非表示） -->
+  <!-- すっきり1段トップバー -->
   <header class="app-topbar">
     <button type="button" id="btn-topbar-profile" class="topbar-member-select" title="プレイヤー切替・設定">
       <span id="topbar-member-name">プレイヤー1</span>
@@ -25,8 +25,16 @@
         <span class="cur-sep">/</span>
         <span class="cur-stamp">S <strong id="topbar-stamps">0</strong></span>
       </div>
-      <button type="button" id="btn-topbar-mail" class="topbar-icon-btn topbar-mail-btn" title="今日のレッスン便">
-        <span>便</span>
+      <!-- 線画SVG封筒アイコン（未読・完了で自動切替） -->
+      <button type="button" id="btn-topbar-mail" class="topbar-icon-btn topbar-mail-btn" aria-label="今日のレッスン便" title="今日のレッスン便">
+        <svg id="topbar-mail-svg-closed" class="mail-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+          <path d="M2.5 6.5 L12 13 L21.5 6.5"></path>
+        </svg>
+        <svg id="topbar-mail-svg-opened" class="mail-svg-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+          <path d="M3 9.5 L12 3.5 L21 9.5 V19 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 Z"></path>
+          <path d="M8.5 14 L11 16.5 L16 11.5"></path>
+        </svg>
         <span id="topbar-mail-dot" class="topbar-mail-dot" hidden>1</span>
       </button>
       <button type="button" id="btn-topbar-table" class="topbar-icon-btn" title="単位の計算表">表</button>
@@ -43,29 +51,82 @@
   <main id="screen-home" class="screen home-screen">
     <div class="screen-inner home-inner">
 
-      <!-- タブ1：ステップアップクラス -->
+      <!-- タブ1：ステップアップクラス ＆ はじめての単位（入門レクチャー） -->
       <div id="home-pane-stepup" class="home-pane">
-        <!-- 今日のレッスン便（コンパクト受信バナー） -->
+        <!-- 今日のレッスン便（線画封筒SVGつき受信バナー） -->
         <button type="button" id="btn-home-lesson-mail" class="lesson-mail-banner">
-          <span id="home-mail-badge" class="mail-status-pill is-unread">未読 1</span>
+          <span class="mail-banner-icon-wrap" aria-hidden="true">
+            <svg id="home-mail-svg-closed" class="mail-banner-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2.5"></rect>
+              <path d="M2.5 6.5 L12 13 L21.5 6.5"></path>
+            </svg>
+            <svg id="home-mail-svg-opened" class="mail-banner-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+              <path d="M3 9.5 L12 3.5 L21 9.5 V19 a2 2 0 0 1 -2 2 H5 a2 2 0 0 1 -2 -2 Z"></path>
+              <path d="M8.5 14 L11 16.5 L16 11.5"></path>
+            </svg>
+          </span>
           <span class="mail-banner-text">
-            <strong id="home-mail-subject" class="mail-banner-title">今日のレッスン便が届いています</strong>
-            <span id="home-mail-preview" class="mail-banner-sub">苦手分析とおすすめ2メニューを見る</span>
+            <span class="mail-banner-top-row">
+              <span id="home-mail-badge" class="mail-status-pill is-unread">未読 1</span>
+              <strong id="home-mail-subject" class="mail-banner-title">今日のレッスン便</strong>
+            </span>
+            <span id="home-mail-preview" class="mail-banner-sub">学年に合わせた2メニューを確認する</span>
           </span>
           <span class="mail-banner-arrow">ひらく ＞</span>
         </button>
+
+        <!-- 学年＆挑戦上限クイックバー（いつでも自分で変更・先取り可能） -->
+        <div class="grade-quick-bar">
+          <label class="grade-quick-field">
+            <span>いまの学年</span>
+            <select id="home-grade-select" class="grade-mini-select">
+              <option value="2">小2</option>
+              <option value="3">小3</option>
+              <option value="4">小4</option>
+              <option value="5">小5</option>
+              <option value="6">小6</option>
+            </select>
+          </label>
+          <span class="grade-quick-sep">｜</span>
+          <label class="grade-quick-field">
+            <span>挑戦する上限</span>
+            <select id="home-target-grade-select" class="grade-mini-select is-accent">
+              <option value="2">2年生まで</option>
+              <option value="3">3年生まで</option>
+              <option value="4">4年生まで</option>
+              <option value="5">5年生まで</option>
+              <option value="6">6年・受験まで</option>
+            </select>
+          </label>
+        </div>
+
         <div class="subtab-pill-row" id="stepup-tier-pills">
           <button type="button" class="subtab-pill is-active" data-stepup-view="all">すべて</button>
+          <button type="button" class="subtab-pill" data-stepup-view="intro">入門（解説）</button>
           <button type="button" class="subtab-pill" data-stepup-view="basic">初級</button>
           <button type="button" class="subtab-pill" data-stepup-view="standard">中級</button>
           <button type="button" class="subtab-pill" data-stepup-view="advanced">上級</button>
         </div>
 
+        <!-- ステップ0：はじめての単位（全7講・入門レクチャー） -->
+        <section id="stepup-intro-section" class="clean-card intro-lecture-card">
+          <div class="panel-header-row">
+            <div>
+              <span class="status-tag">ステップ0：入門レクチャー</span>
+              <h2 class="clean-card-heading" style="margin-top:6px;">はじめての単位（全7講・1講2分）</h2>
+            </div>
+            <span id="intro-progress-tag" class="status-tag is-blue-tag">受講済 0 / 7</span>
+          </div>
+          <p class="panel-desc">初級に入る前の図解ミニ授業。1講4枚のスライド＋確認チェックで理屈をスッキリ理解しよう。</p>
+          <div id="intro-lecture-list" class="intro-lecture-list"></div>
+        </section>
+
         <div id="stepup-course-cards" class="clean-card-stack"></div>
 
-        <section class="clean-card stepup-roadmap-card">
+        <section id="stepup-roadmap-section" class="clean-card stepup-roadmap-card">
           <h2 class="clean-card-heading">学びの順番（全級共通・4ステップ）</h2>
           <ol class="stepup-order-list">
+            <li><strong>Step 0：入門レクチャー</strong>（7分野のイメージと理屈を2分で納得）</li>
             <li><strong>Step 1：小数点の移動</strong>（×10・×100・×1000 ／ ÷10・÷100・÷1000）</li>
             <li><strong>Step 2：1次元</strong>（長さ・重さ・かさの10倍ドット変換）</li>
             <li><strong>Step 3：2次元</strong>（面積：1m²＝100cm×100cm＝10000cm²・a・ha・km²）</li>
@@ -220,8 +281,8 @@
             <button type="button" id="btn-open-settings" class="menu-row-btn">
               <span class="circle-badge badge-gray">設定</span>
               <span class="card-row-text">
-                <strong class="card-row-title">表示・ふりがな・3D画質設定</strong>
-                <span class="card-row-sub">ルビ3段階・ジャイロ操作・メンバー編集</span>
+                <strong class="card-row-title">学年・表示・ふりがな・3D画質設定</strong>
+                <span class="card-row-sub">学年と挑戦上限・ルビ3段階・ジャイロ操作</span>
               </span>
               <span class="menu-arrow">＞</span>
             </button>
@@ -261,7 +322,38 @@
     </nav>
   </main>
 
-  <!-- 2. 10秒確認カード（図解と短い言葉でスッキリ） -->
+  <!-- 1.5. ステップ0：はじめての単位（4枚スライド授業画面） -->
+  <section id="screen-lecture" class="screen" hidden>
+    <div class="screen-inner">
+      <div class="clean-card lecture-shell-card">
+        <div class="panel-header-row">
+          <span id="lecture-meta-badge" class="status-tag">第1講 ｜ 小2〜3目安</span>
+          <button type="button" id="btn-lecture-exit" class="pill-btn">ホームへ戻る</button>
+        </div>
+
+        <h2 id="lecture-main-title" class="lecture-main-title">長さの単位</h2>
+
+        <!-- 4段階ステッププログレスバー -->
+        <div id="lecture-stepper" class="lecture-stepper" role="tablist" aria-label="講義スライド進行">
+          <button type="button" class="lec-step-pill is-active" data-slide-idx="0">1. イメージ</button>
+          <button type="button" class="lec-step-pill" data-slide-idx="1">2. しくみ</button>
+          <button type="button" class="lec-step-pill" data-slide-idx="2">3. ひっかけ</button>
+          <button type="button" class="lec-step-pill" data-slide-idx="3">4. チェック</button>
+        </div>
+
+        <!-- スライド本体エリア -->
+        <div id="lecture-slide-body" class="lecture-slide-body"></div>
+
+        <!-- スライド下部ナビゲーション -->
+        <div class="lecture-nav-footer">
+          <button type="button" id="btn-lecture-prev" class="secondary-nav-btn">＜ まえへ</button>
+          <button type="button" id="btn-lecture-next" class="primary-launch-btn">つぎへ ＞</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 10秒確認カード -->
   <section id="screen-briefing" class="screen" hidden>
     <div class="screen-inner">
       <div class="clean-card">
@@ -324,7 +416,7 @@
     </div>
   </section>
 
-  <!-- 4. 自力入力ワーク画面（100dvhフル画面＋下部テンキー完全表示） -->
+  <!-- 4. 自力入力ワーク画面 -->
   <section id="screen-play-input" class="screen input-work-screen" hidden>
     <div class="input-work-header">
       <div class="input-header-left">
@@ -433,10 +525,9 @@
     </div>
   </section>
 
-  <!-- 6. 3Dトロッコ改造スタジオ（白ショールーム＋360度回転＋左パネル＋下部黒フッター） -->
+  <!-- 6. 3Dトロッコ改造スタジオ -->
   <section id="screen-garage" class="screen studio-screen" hidden>
     <div class="studio-body">
-      <!-- 3Dステージ操作オーバーレイ（背後の白スタジオ3Dキャンバスをドラッグ回転） -->
       <div id="studio-viewport" class="studio-viewport">
         <div class="studio-stage-header">
           <div class="studio-brand-wrap">
@@ -451,7 +542,6 @@
 
         <div class="studio-drag-hint">ドラッグで360度回転</div>
 
-        <!-- 右端：視点＆部位切替ボタン（BODY / FRONT / SIDE / BACK / OTHER） -->
         <div id="studio-angle-bar" class="studio-angle-bar" role="tablist" aria-label="改造部位・視点切替">
           <button type="button" class="studio-angle-btn is-active" data-studio-tab="body">
             <span class="angle-code">BODY</span>
@@ -476,13 +566,11 @@
         </div>
       </div>
 
-      <!-- カスタムコントロールパネル（PCは左・スマホは下半分） -->
       <aside class="studio-panel" aria-label="カスタム設定パネル">
         <div id="studio-panel-content" class="studio-panel-content"></div>
       </aside>
     </div>
 
-    <!-- 下部黒フッターバー（リセット・仮装着合計コイン・保存決定） -->
     <footer class="studio-footer">
       <button type="button" id="btn-studio-reset" class="studio-footer-sub">もとに戻す</button>
       <div id="studio-cost-summary" class="studio-cost-summary">追加コイン：0</div>
@@ -535,8 +623,35 @@
     <div class="screen-inner">
       <div class="clean-card">
         <div class="panel-header-row">
-          <h2 class="clean-card-heading">設定・メンバー管理</h2>
+          <h2 class="clean-card-heading">設定・学年・メンバー管理</h2>
           <button type="button" class="pill-btn btn-back-home">ホームへ戻る</button>
+        </div>
+
+        <div class="settings-block">
+          <h3>学年と「今日のレッスン便」の挑戦範囲</h3>
+          <p class="caption-note">「挑戦する上限」を上の学年にすると、先取りの課題もレッスン便に届くようになります。</p>
+          <div class="form-grid action-top-gap">
+            <label class="form-field">
+              <span>いまの学年</span>
+              <select id="settings-grade-select" class="select-input">
+                <option value="2">小学2年生</option>
+                <option value="3">小学3年生</option>
+                <option value="4">小学4年生</option>
+                <option value="5">小学5年生</option>
+                <option value="6">小学6年生</option>
+              </select>
+            </label>
+            <label class="form-field">
+              <span>挑戦する上限（レッスン便の出題範囲）</span>
+              <select id="settings-target-grade-select" class="select-input">
+                <option value="2">2年生まで（長さ・かさ・時間の基礎）</option>
+                <option value="3">3年生まで（＋km・重さ・秒・複名数）</option>
+                <option value="4">4年生まで（＋面積 a・ha・km²・小数）</option>
+                <option value="5">5年生まで（＋体積・容積 cm³・m³）</option>
+                <option value="6">6年・受験まで（＋速さ・縮尺・最難関）</option>
+              </select>
+            </label>
+          </div>
         </div>
 
         <div class="settings-block">
@@ -552,6 +667,13 @@
           <h3>新しいメンバーを追加</h3>
           <div class="inline-form-row">
             <input type="text" id="settings-new-member-input" class="text-input" maxlength="12" placeholder="例：つむ・いろは" />
+            <select id="settings-new-member-grade" class="select-input">
+              <option value="2">小2</option>
+              <option value="3" selected>小3</option>
+              <option value="4">小4</option>
+              <option value="5">小5</option>
+              <option value="6">小6</option>
+            </select>
             <button type="button" id="btn-add-member" class="pill-btn">メンバー追加</button>
           </div>
         </div>
@@ -699,13 +821,12 @@
     </div>
   </div>
 
-  <!-- トースト通知 -->
-  <!-- モーダル5：今日のレッスン便（受信ボックス） -->
+  <!-- モーダル5：今日のレッスン便（受信ボックス＋1学年昇格提案） -->
   <div id="modal-lesson-mail" class="modal-backdrop" hidden>
     <div class="modal-card mail-modal-card" role="dialog" aria-modal="true" aria-labelledby="mail-modal-subject">
       <div class="mail-modal-head">
         <div>
-          <span class="mail-sender-tag">単位マスター指令室</span>
+          <span id="mail-sender-range" class="mail-sender-tag">単位マスター指令室</span>
           <h3 id="mail-modal-subject" class="mail-subject-title">今日のレッスン便</h3>
         </div>
         <div id="mail-done-stamp" class="mail-done-stamp" hidden>完了</div>
@@ -715,12 +836,23 @@
 
       <div id="mail-task-list" class="mail-task-list"></div>
 
+      <!-- 余裕が出てきたときの1学年アップ先取り提案ボックス -->
+      <div id="mail-levelup-box" class="mail-levelup-box" hidden>
+        <div class="mail-levelup-text">
+          <strong id="mail-levelup-title">1つ上の学年にチャレンジできるよ！</strong>
+          <span id="mail-levelup-sub">今の範囲がよくできているから、先取りしてみようか？</span>
+        </div>
+        <button type="button" id="btn-mail-levelup" class="mail-levelup-btn">挑戦上限を上げる</button>
+      </div>
+
       <div class="mail-modal-footer">
         <span id="mail-bonus-note" class="mail-bonus-note">2つともクリアで完了スタンプ＆+20コイン</span>
         <button type="button" id="btn-close-mail" class="pill-btn">とじる</button>
       </div>
     </div>
   </div>
+
+  <!-- トースト通知 -->
   <div id="toast-banner" class="toast-banner" hidden></div>
 
   <!-- スクリプト読み込み（依存順序厳守） -->
@@ -728,11 +860,13 @@
   <script src="./data/glossary.js"></script>
   <script src="./data/units.js"></script>
   <script src="./data/stepup.js"></script>
+  <script src="./data/lectures.js"></script>
   <script src="./js/store.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/scene3d.js"></script>
   <script src="./js/quiz.js"></script>
   <script src="./js/explainer.js"></script>
+  <script src="./js/lecture.js"></script>
   <script src="./js/garage.js"></script>
   <script src="./js/share.js"></script>
   <script src="./js/main.js"></script>
