@@ -1458,3 +1458,461 @@ body:not(.is-3d-active) #trocco-canvas {
   font-weight: bold;
   color: #92400e;
 }
+/* ==========================================================================
+   v9 封筒SVG・学年クイックバー・ステップ0入門レクチャー（全7講スライド）
+   ========================================================================== */
+.topbar-mail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 9px;
+}
+
+.mail-svg-icon {
+  display: block;
+}
+
+.mail-banner-icon-wrap {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #eff6ff;
+  border: 2px solid #93c5fd;
+  color: #1976d2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lesson-mail-banner.is-completed .mail-banner-icon-wrap {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.mail-banner-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mail-banner-top-row .mail-banner-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 学年＆挑戦上限クイックバー */
+.grade-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.grade-quick-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.grade-quick-sep {
+  opacity: 0.45;
+  font-size: 12px;
+}
+
+.grade-mini-select {
+  min-height: 32px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.grade-mini-select.is-accent {
+  border-color: #fde047;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+/* 1学年アップ昇格提案ボックス（レッスン便モーダル内） */
+.mail-levelup-box {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 2px solid #f59e0b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mail-levelup-text {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mail-levelup-text strong {
+  font-size: 14px;
+  color: #92400e;
+}
+
+.mail-levelup-text span {
+  font-size: 12px;
+  color: #78350f;
+}
+
+.mail-levelup-btn {
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 10px;
+  border: none;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+/* ステップ0：入門レクチャー（全7講一覧） */
+.status-tag.is-blue-tag {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.intro-lecture-card {
+  margin-bottom: 12px;
+}
+
+.intro-lecture-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.intro-lec-row {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.intro-lec-row.is-done {
+  border-color: #86efac;
+  background: #f0fdf4;
+}
+
+.intro-lec-row.is-above-target {
+  opacity: 0.78;
+}
+
+.intro-lec-num {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffffff;
+  background: #1976d2;
+}
+
+.intro-lec-row.is-done .intro-lec-num {
+  background: #15803d;
+}
+
+.intro-lec-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.intro-lec-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.intro-lec-title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #0f172a;
+}
+
+.intro-lec-grade {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.intro-lec-sub {
+  font-size: 12px;
+  color: #475569;
+  line-height: 18px;
+}
+
+.intro-lec-status {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: bold;
+  background: #1976d2;
+  color: #ffffff;
+}
+
+.intro-lec-row.is-done .intro-lec-status {
+  background: #15803d;
+}
+
+/* 4枚スライド授業画面（#screen-lecture） */
+.lecture-shell-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lecture-main-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  color: #0f2942;
+}
+
+.lecture-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.lec-step-pill {
+  min-height: 36px;
+  padding: 4px 4px;
+  border-radius: 8px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.lec-step-pill.is-active {
+  border-color: #1976d2;
+  background: #1976d2;
+  color: #ffffff;
+}
+
+.lec-step-pill.is-passed {
+  border-color: #86efac;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.lecture-slide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lec-heading {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  color: #0f2942;
+}
+
+.lec-lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 25px;
+  color: #1e293b;
+}
+
+.lec-anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.lec-anchor-card {
+  padding: 12px;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lec-anchor-unit {
+  font-size: 16px;
+  font-weight: bold;
+  color: #1976d2;
+}
+
+.lec-anchor-thing {
+  font-size: 14px;
+  font-weight: bold;
+  color: #0f172a;
+}
+
+.lec-anchor-note {
+  font-size: 12px;
+  color: #475569;
+  line-height: 18px;
+}
+
+.lec-prefix-strip {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #eff6ff;
+  border-left: 4px solid #1976d2;
+  font-size: 13px;
+  line-height: 21px;
+  color: #0f2942;
+}
+
+.lec-trap-box {
+  padding: 14px;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 2px solid #ef4444;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lec-trap-ng {
+  font-size: 16px;
+  font-weight: bold;
+  color: #b91c1c;
+  text-decoration: line-through;
+}
+
+.lec-trap-ok {
+  font-size: 17px;
+  font-weight: bold;
+  color: #15803d;
+}
+
+.lec-trap-why {
+  margin: 0;
+  font-size: 14px;
+  line-height: 23px;
+  color: #1e293b;
+}
+
+.lec-check-card {
+  padding: 14px;
+  border-radius: 12px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lec-check-card.is-ok {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.lec-check-card.is-ng {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.lec-check-q {
+  margin: 0;
+  font-size: 16px;
+  font-weight: bold;
+  color: #0f2942;
+}
+
+.lec-choice-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.lec-choice-btn {
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 2px solid #94a3b8;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.lec-choice-btn.is-correct {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.lec-choice-btn.is-wrong {
+  border-color: #dc2626;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.lec-check-fb {
+  margin: 0;
+  font-size: 14px;
+  font-weight: bold;
+  line-height: 22px;
+}
+
+.lec-complete-banner {
+  padding: 14px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 2px solid #16a34a;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lecture-nav-footer {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
