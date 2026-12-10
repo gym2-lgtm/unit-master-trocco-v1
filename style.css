@@ -1916,3 +1916,26 @@ body:not(.is-3d-active) #trocco-canvas {
   padding-top: 8px;
   border-top: 1px solid #e2e8f0;
 }
+/* ==========================================================================
+   v11 改造スタジオ：色グループ見出し・ウルトラレアタグ・文字ゼッケン欄
+   ========================================================================== */
+.studio-color-cat-label {
+  font-size: 12px;
+  font-weight: bold;
+  color: #1e293b;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  border-left: 3px solid #1976d2;
+}
+
+.studio-price-tag.is-ultra {
+  background: #f3e8ff;
+  color: #7e22ce;
+  border: 1px solid #d8b4fe;
+}
+
+.studio-number-input {
+  width: 148px;
+  letter-spacing: 0.06em;
+}
