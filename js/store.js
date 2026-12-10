@@ -1,6 +1,6 @@
 /* ==========================================================================
    js/store.js
-   トロッコアドベンチャー：単位マスター（v9）
+   トロッコアドベンチャー：単位マスター（v11：24色グラデ＆キラキラ・大増量パーツ・文字ゼッケン）
    - 「いまの学年」と「挑戦する上限」の個別管理＆1学年アップ昇格提案
    - 挑戦上限に応じた「今日のレッスン便」自動生成（入門レクチャー案内含む）
    - 入門レクチャー（全7講）受講済管理・3D改造スタジオ・保護者管理
@@ -22,46 +22,120 @@
 
   const STUDIO_CATALOG = {
     tone: [
-      { id: "one", name: "ONE TONE（単色）", price: 0, desc: "車体全体を1色でシンプルに塗装" },
-      { id: "two", name: "TWO TONE（ツートン）", price: 100, desc: "車体の上下を2色で塗り分け" }
+      { id: "one", name: "ONE TONE（単色・全体）", price: 0, desc: "車体全体を1つの塗装で統一" },
+      { id: "two", name: "TWO TONE（ツートン）", price: 150, desc: "車体の上下・ウイングを2色で塗り分け" }
     ],
     finish: [
       { id: "matte", name: "マット", price: 0, desc: "落ち着いたツヤ消し塗装" },
-      { id: "gloss", name: "ツヤあり", price: 60, desc: "光を反射するピカピカ塗装" },
-      { id: "metallic", name: "メタリック", price: 120, desc: "金属の輝きが際立つ高級塗装" }
+      { id: "gloss", name: "ツヤあり", price: 80, desc: "光を反射するピカピカ塗装" },
+      { id: "metallic", name: "メタリック", price: 250, desc: "金属の輝きが際立つ高級塗装" }
     ],
     colors: [
-      { id: "red", name: "レッド", hex: "#c62828", price: 0 },
-      { id: "slate", name: "スレート", hex: "#546e7a", price: 0 },
-      { id: "ivory", name: "アイボリー", hex: "#ece7d8", price: 0 },
-      { id: "blue", name: "ブルー", hex: "#1565c0", price: 80 },
-      { id: "emerald", name: "グリーン", hex: "#047857", price: 80 },
-      { id: "yellow", name: "イエロー", hex: "#eab308", price: 100 },
-      { id: "black", name: "ブラック", hex: "#1e293b", price: 120 },
-      { id: "orange", name: "オレンジ", hex: "#ea580c", price: 100 },
-      { id: "purple", name: "パープル", hex: "#6d28d9", price: 120 },
-      { id: "sky", name: "スカイ", hex: "#0284c7", price: 100 },
-      { id: "gold", name: "ゴールド", hex: "#d4af37", price: 220 },
-      { id: "rainbow", name: "レインボー", hex: "linear-gradient(135deg,#ef4444,#eab308,#22c55e,#3b82f6,#a855f7)", price: 350 }
+      /* 単色カラー（14種） */
+      { id: "red", group: "solid", name: "レッド", hex: "#c62828", price: 0 },
+      { id: "slate", group: "solid", name: "スレート", hex: "#546e7a", price: 0 },
+      { id: "ivory", group: "solid", name: "アイボリー", hex: "#ece7d8", price: 0 },
+      { id: "blue", group: "solid", name: "ブルー", hex: "#1565c0", price: 80 },
+      { id: "emerald", group: "solid", name: "グリーン", hex: "#047857", price: 80 },
+      { id: "yellow", group: "solid", name: "イエロー", hex: "#eab308", price: 100 },
+      { id: "orange", group: "solid", name: "オレンジ", hex: "#ea580c", price: 100 },
+      { id: "sky", group: "solid", name: "スカイ", hex: "#0284c7", price: 100 },
+      { id: "pink", group: "solid", name: "ピンク", hex: "#ec4899", price: 120 },
+      { id: "mint", group: "solid", name: "ミント", hex: "#10b981", price: 120 },
+      { id: "lime", group: "solid", name: "ライム", hex: "#84cc16", price: 120 },
+      { id: "purple", group: "solid", name: "パープル", hex: "#6d28d9", price: 150 },
+      { id: "navy", group: "solid", name: "ネイビー", hex: "#1e3a8a", price: 150 },
+      { id: "black", group: "solid", name: "ブラック", hex: "#1e293b", price: 180 },
+
+      /* グラデーション塗装（6種：1000〜1400コイン） */
+      {
+        id: "grad_sunset", group: "grad", name: "サンセット",
+        gradStops: ["#b91c1c", "#ea580c", "#facc15"],
+        hex: "linear-gradient(135deg,#b91c1c,#ea580c,#facc15)", price: 1000
+      },
+      {
+        id: "grad_ocean", group: "grad", name: "オーシャン",
+        gradStops: ["#38bdf8", "#0284c7", "#1e3a8a"],
+        hex: "linear-gradient(135deg,#38bdf8,#0284c7,#1e3a8a)", price: 1000
+      },
+      {
+        id: "grad_forest", group: "grad", name: "フォレスト",
+        gradStops: ["#a3e635", "#16a34a", "#064e3b"],
+        hex: "linear-gradient(135deg,#a3e635,#16a34a,#064e3b)", price: 1100
+      },
+      {
+        id: "grad_pastel", group: "grad", name: "パステル",
+        gradStops: ["#7dd3fc", "#f9a8d4", "#fde047"],
+        hex: "linear-gradient(135deg,#7dd3fc,#f9a8d4,#fde047)", price: 1200
+      },
+      {
+        id: "grad_galaxy", group: "grad", name: "ギャラクシー",
+        gradStops: ["#311042", "#7e22ce", "#ec4899"],
+        hex: "linear-gradient(135deg,#311042,#7e22ce,#ec4899)", price: 1300
+      },
+      {
+        id: "grad_magma", group: "grad", name: "マグマ",
+        gradStops: ["#18181b", "#dc2626", "#f59e0b"],
+        hex: "linear-gradient(135deg,#18181b,#dc2626,#f59e0b)", price: 1400
+      },
+
+      /* キラキラ＆特殊レア塗装（4種：1200〜2500コイン） */
+      {
+        id: "glitter_gold", group: "sparkle", name: "星屑ゴールド",
+        baseHex: "#d97706", glitterType: "gold",
+        hex: "radial-gradient(circle at 30% 30%,#fef08a,#d97706 65%,#92400e)", price: 1200
+      },
+      {
+        id: "glitter_ruby", group: "sparkle", name: "ラメ・ルビー",
+        baseHex: "#be123c", glitterType: "ruby",
+        hex: "radial-gradient(circle at 30% 30%,#fecdd3,#e11d48 60%,#881337)", price: 1500
+      },
+      {
+        id: "aurora_holo", group: "sparkle", name: "オーロラホロ",
+        glitterType: "aurora",
+        hex: "linear-gradient(135deg,#67e8f9,#c084fc,#f472b6,#fde047)", price: 2000
+      },
+      {
+        id: "rainbow", group: "sparkle", name: "七色レインボー",
+        glitterType: "rainbow",
+        hex: "linear-gradient(135deg,#ef4444,#eab308,#22c55e,#3b82f6,#a855f7)", price: 2500
+      }
     ],
     wheel: [
       { id: "steel", name: "標準スチール車輪", price: 0, desc: "鉱山トロッコの定番鉄車輪" },
-      { id: "gold_spoke", name: "ゴールドスポーク", price: 120, desc: "金色のスポークが回転して映える" },
-      { id: "offroad", name: "極太オフロード", price: 160, desc: "迫力のワイド車輪＆強化ハブ" },
-      { id: "neon_rim", name: "発光ネオンリム", price: 220, desc: "暗闇の洞窟で青白く光るリム" }
+      { id: "gold_spoke", name: "ゴールドスポーク", price: 180, desc: "金色のスポークが回転して映える" },
+      { id: "offroad", name: "極太オフロード", price: 260, desc: "迫力のワイド車輪＆強化ハブ" },
+      { id: "gear_wheel", name: "歯車ギアホイール", price: 450, desc: "メカニカルな巨大歯車が回転" },
+      { id: "neon_rim", name: "発光ネオンリム", price: 650, desc: "暗闇の洞窟で青白く光るリム" },
+      { id: "magma_wheel", name: "マグマ発光ホイール", price: 1100, desc: "赤く燃える溶岩コア内蔵ホイール" },
+      { id: "crystal_wheel", name: "クリスタル氷結車輪", price: 1400, desc: "透き通る氷の結晶が輝くレア車輪" },
+      { id: "monster_wheel", name: "超巨大モンスタータイヤ", price: 1800, desc: "車体を高く持ち上げる超大型タイヤ" }
     ],
     front: [
       { id: "single", name: "標準1灯ライト", price: 0, desc: "クラシカルな丸目シングルライト" },
-      { id: "twin_rally", name: "2連丸目ラリーライト", price: 100, desc: "冒険感あふれるツインヘッドライト" },
-      { id: "led_bar", name: "横長LEDライトバー", price: 150, desc: "白く明るく照らす最新ワイドバー" },
-      { id: "cowcatcher", name: "鉄骨バンパー＆排障器", price: 200, desc: "機関車風の重厚なフロントガード" }
+      { id: "twin_rally", name: "2連丸目ラリーライト", price: 150, desc: "冒険感あふれるツインヘッドライト" },
+      { id: "led_bar", name: "横長LEDライトバー", price: 280, desc: "白く明るく照らす最新ワイドバー" },
+      { id: "cowcatcher", name: "鉄骨バンパー＆排障器", price: 420, desc: "機関車風の重厚なフロントガード" },
+      { id: "propeller", name: "回転プロペラノーズ", price: 680, desc: "走行中に高速回転する飛行プロペラ" },
+      { id: "quad_laser", name: "レーザー4連フォグ", price: 1100, desc: "4つの高輝度ビームを放つ最強ライト" },
+      { id: "gold_emblem", name: "黄金エンブレム＆角", price: 1450, desc: "金色の翼と角が輝く王者フロント" },
+      { id: "drill_bumper", name: "回転鉱山ドリル", price: 1900, desc: "岩盤を砕く巨大ドリルが正面で回転！" }
     ],
     back: [
       { id: "none", name: "標準リア", price: 0, desc: "すっきりシンプルな標準後部" },
-      { id: "wing", name: "レーシング・リアウイング", price: 180, desc: "高速走行で映える大型スポイラー" },
-      { id: "muffler", name: "ツイン・ジェットマフラー", price: 200, desc: "迫力の2本出しリアマフラー" },
-      { id: "carrier", name: "ルーフキャリア＆宝箱", price: 220, desc: "荷台ラックに冒険ギアを搭載" },
-      { id: "full_aero", name: "フルカスタム（ウイング＋マフラー）", price: 320, desc: "ウイングと2本出しマフラーの最強仕様" }
+      { id: "wing", name: "レーシング・リアウイング", price: 220, desc: "高速走行で映える大型スポイラー" },
+      { id: "muffler", name: "ツイン・ジェットマフラー", price: 280, desc: "迫力の2本出しリアマフラー" },
+      { id: "carrier", name: "ルーフキャリア＆宝箱", price: 420, desc: "荷台ラックに冒険ギアを搭載" },
+      { id: "patrol_lamp", name: "回転パトランプ警告灯", price: 650, desc: "走行中に赤色灯がくるくる回転" },
+      { id: "full_aero", name: "フルカスタム（ウイング＋マフラー）", price: 850, desc: "ウイングと2本出しマフラーの最強仕様" },
+      { id: "double_gt", name: "超大型2段GTウイング", price: 1200, desc: "2枚羽のレーシング巨大ウイング" },
+      { id: "gold_treasure", name: "金の延べ棒＆宝石山積み", price: 1600, desc: "後部に金塊と宝石がぎっしり！" },
+      { id: "rocket_booster", name: "双発ロケットブースター", price: 2200, desc: "青いジェット炎を噴射する伝説エンジン" }
+    ],
+    plateStyle: [
+      { id: "white", name: "ホワイト（黒枠）", price: 0 },
+      { id: "black", name: "ブラック（金文字）", price: 120 },
+      { id: "gold", name: "ゴールド（王者枠）", price: 1000 }
     ]
   };
 
@@ -71,6 +145,13 @@
     const n = Number(val);
     if (!Number.isFinite(n)) return fallback || 3;
     return Math.max(2, Math.min(6, Math.round(n)));
+  }
+
+  function sanitizePlateText(raw) {
+    return String(raw == null ? "" : raw)
+      .replace(/[\r\n\t]/g, "")
+      .trim()
+      .slice(0, 4);
   }
 
   function getTodayKey() {
@@ -153,7 +234,8 @@
       wheel: "steel",
       front: "single",
       back: "none",
-      number: "01"
+      number: "01",
+      plateStyle: "white"
     };
   }
 
@@ -164,7 +246,8 @@
       colors: ["red", "slate", "ivory"],
       wheel: ["steel"],
       front: ["single"],
-      back: ["none"]
+      back: ["none"],
+      plateStyle: ["white"]
     };
   }
 
@@ -215,7 +298,7 @@
   function createDefaultStore() {
     const m1 = createMember("member_1", "プレイヤー1", 3);
     return {
-      version: 3,
+      version: 4,
       activeMemberId: m1.id,
       muted: false,
       members: [m1]
@@ -235,7 +318,7 @@
     const equipped = getDefaultStudioConfig();
 
     if (rawGarage && rawGarage.owned) {
-      ["tone", "finish", "colors", "wheel", "front", "back"].forEach(function (k) {
+      ["tone", "finish", "colors", "wheel", "front", "back", "plateStyle"].forEach(function (k) {
         if (Array.isArray(rawGarage.owned[k])) {
           owned[k] = uniqueList(owned[k].concat(rawGarage.owned[k]));
         }
@@ -254,7 +337,8 @@
       if (eq.wheel) equipped.wheel = eq.wheel;
       if (eq.front) equipped.front = eq.front;
       if (eq.back) equipped.back = eq.back;
-      if (typeof eq.number === "string") equipped.number = eq.number.slice(0, 3);
+      if (eq.plateStyle) equipped.plateStyle = eq.plateStyle;
+      if (typeof eq.number === "string") equipped.number = sanitizePlateText(eq.number);
     }
 
     return { owned: owned, equipped: equipped };
@@ -343,7 +427,6 @@
       const domMatch = inScope.find(function (l) { return l.domain === preferredDomain; });
       if (domMatch) return domMatch;
     }
-    /* 新しく解放された上限学年の講義（例：4年なら面積、5年なら体積）を優先案内 */
     const sameGradeMatch = inScope.find(function (l) { return l.minGrade === targetGrade; });
     return sameGradeMatch || inScope[0];
   }
@@ -380,7 +463,6 @@
       if (acc.basicUnlocked && !acc.basicCleared && readyBasicLv === null) readyBasicLv = lv;
     }
 
-    /* メニュー1：導入・弱点補強 */
     let task1 = null;
     let analysisText = "";
 
@@ -526,7 +608,6 @@
         "【" + rangeLabel + "】今の範囲はバッチリ！復習で固めつつ、よければ上の学年へ先取りしてみよう。";
     }
 
-    /* メニュー2：今日の本番・実戦チャレンジ */
     const sig1 = actionSignature(task1.action);
     const candidates2 = [];
 
@@ -714,7 +795,6 @@
     };
   }
 
-  /* 余裕が出てきたときに「1つ上の学年へ先取りする？」を提案 */
   function getLevelUpSuggestion(member) {
     const m = member || getActiveMember();
     const tg = clampGrade(m.targetGrade, m.grade || 3);
@@ -972,6 +1052,9 @@
     checkItem("wheel", draft.wheel);
     checkItem("front", draft.front);
     checkItem("back", draft.back);
+    if (sanitizePlateText(draft.number)) {
+      checkItem("plateStyle", draft.plateStyle || "white");
+    }
 
     const totalCost = toBuy.reduce(function (sum, it) { return sum + it.price; }, 0);
     return { totalCost: totalCost, items: toBuy, canAfford: (m.coins || 0) >= totalCost };
@@ -992,10 +1075,7 @@
       }
     });
 
-    const cleanNum = String(draft.number == null ? "" : draft.number)
-      .replace(/[^0-9A-Za-z]/g, "")
-      .toUpperCase()
-      .slice(0, 3);
+    const cleanNum = sanitizePlateText(draft.number);
 
     m.garage.equipped = {
       tone: draft.tone || "one",
@@ -1005,7 +1085,8 @@
       wheel: draft.wheel || "steel",
       front: draft.front || "single",
       back: draft.back || "none",
-      number: cleanNum
+      number: cleanNum,
+      plateStyle: draft.plateStyle || "white"
     };
 
     save();
@@ -1500,6 +1581,7 @@
   global.UnitStore = {
     GRADE_LABELS: GRADE_LABELS,
     STUDIO_CATALOG: STUDIO_CATALOG,
+    sanitizePlateText: sanitizePlateText,
     getStore: getStore,
     getActiveMember: getActiveMember,
     setActiveMember: setActiveMember,
