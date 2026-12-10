@@ -4,7 +4,7 @@
    Service Worker（v9：入門レクチャー全7講・学年設定・封筒SVG版）
    ========================================================================== */
 
-const CACHE_NAME = "unit-master-trocco-v10";
+const CACHE_NAME = "unit-master-trocco-v11";
 
 const CORE_ASSETS = [
   "./",
