@@ -991,6 +991,7 @@
     }
   }
 
+/* js/main.js 内の commitTroccoChoice を以下に差し替え */
   function commitTroccoChoice() {
     if (!troccoActive || troccoLocked || !activeSession) return;
     if (totalTime <= 0 && selectedSide === "center") {
@@ -1009,7 +1010,13 @@
 
     if (evalRes.outcome === "correct") {
       if (global.TroccoAudio) global.TroccoAudio.playCorrect(evalRes.combo);
-      if (global.TroccoScene3D) global.TroccoScene3D.triggerSparkBurst(selectedSide);
+      if (global.TroccoScene3D) {
+        global.TroccoScene3D.triggerSparkBurst(selectedSide);
+        /* 3コンボ・5コンボ・8コンボ達成で前方回り込みカメラ演出 */
+        if (evalRes.combo === 3 || evalRes.combo === 5 || evalRes.combo === 8) {
+          global.TroccoScene3D.triggerFrontShowcase(2.6);
+        }
+      }
       global.setTimeout(function () {
         if (evalRes.isCompleted) finishSession();
         else presentTroccoQuestion(evalRes.nextQuestion);
